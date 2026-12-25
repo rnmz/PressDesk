@@ -1,0 +1,30 @@
+# Go
+/bin/
+/dist/
+/coverage.out
+
+# Frontend
+node_modules/
+frontend/dist/
+.pnpm-store/
+
+# Local data and secrets
+.local-data/
+.env
+.env.*
+!.env.example
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Test output
+playwright-report/
+test-results/
+/api/tsp-output/
+
+# Local agent tooling
+.agents/
+.codex/

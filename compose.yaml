@@ -1,0 +1,51 @@
+services:
+  db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: pressdesk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a random alphanumeric password in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "pressdesk"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    build:
+      context: ./backend
+    volumes:
+      - pressdeskdata:/var/lib/pressdesk
+    environment:
+      PRESSDESK_ENV: development
+      PRESSDESK_SETUP_TOKEN: ${PRESSDESK_SETUP_TOKEN:?Set a random setup token in .env}
+      PRESSDESK_DATABASE_URL: postgres://pressdesk:${POSTGRES_PASSWORD}@db:5432/pressdesk?sslmode=disable
+      PRESSDESK_HTTP_ADDR: 0.0.0.0:8080
+      PRESSDESK_DATA_DIR: /var/lib/pressdesk
+      PRESSDESK_CHROMIUM_PATH: /usr/bin/chromium
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/v1/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+  web:
+    image: node:26.13.0
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      API_TARGET: http://api:8080
+    command: sh -c "npm install -g pnpm@11.25.0 && pnpm install --frozen-lockfile && pnpm dev --host 0.0.0.0"
+    ports: ["127.0.0.1:5173:5173"]
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  pgdata:
+  pressdeskdata:
+

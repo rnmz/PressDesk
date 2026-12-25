@@ -1,0 +1,291 @@
+.planner {
+  max-width: 1550px;
+  margin-top: 30px;
+  padding: 0 4%;
+}
+.commands,
+.pubselect,
+.issue-summary,
+.deadline,
+.dateadd,
+.weekpick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pubselect {
+  margin: 18px 0;
+  color: var(--muted);
+  gap: 14px;
+}
+.pubselect select {
+  font-weight: 600;
+  max-width: 100%;
+  color: var(--ink);
+}
+.pubselect button {
+  margin-left: auto;
+}
+.metrics {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.metrics > div,
+.metrics > button {
+  flex: 1;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.metrics > button {
+  flex: 1.55;
+  text-align: left;
+  justify-content: flex-start;
+  white-space: nowrap;
+  gap: 14px;
+  background: #edf5f1;
+}
+.metrics > button:hover {
+  background: #deede8;
+}
+.metrics small {
+  font-size: 11px;
+  display: block;
+  letter-spacing: 0.07em;
+  color: inherit;
+}
+.metrics strong {
+  font:
+    600 26px "Segoe UI",
+    sans-serif;
+}
+.late,
+.danger {
+  color: #ad4227;
+}
+.planner .tools {
+  margin: 22px 0 14px;
+}
+.commands [aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.monthgrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: #e2e8e5;
+  gap: 1px;
+}
+.monthgrid > b {
+  padding: 10px 14px;
+  color: #57706b;
+  font-size: 13px;
+  background: #eff3ef;
+}
+.cell {
+  background: white;
+  min-height: 108px;
+  position: relative;
+}
+.cell:nth-child(7n),
+.cell:nth-child(7n-1) {
+  background: #fafbf9;
+}
+.cell:empty {
+  background: #f4f6f4;
+}
+.cell.today {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.cell button,
+.cell > span {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: none;
+  justify-content: space-between;
+  padding: 10px 12px;
+  color: #617378;
+  font-weight: 500;
+  align-items: flex-start;
+  border-radius: 0;
+}
+.cell button:hover {
+  background: #ecf5f1;
+}
+.cell .entry {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 5px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.entry b {
+  color: #163937;
+}
+.entry small {
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+.entry em {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  padding: 3px 6px;
+}
+.addday svg {
+  opacity: 0;
+}
+.addday:hover svg,
+.addday:focus-visible svg {
+  opacity: 1;
+}
+em.planned,
+em.archived {
+  background: #edf0f3;
+  color: #4b6175;
+}
+em.cancelled {
+  color: #8e3824;
+  background: #ffece3;
+}
+em.layout_in_progress,
+em.proofing {
+  color: #795518;
+  background: #fff2d6;
+}
+em.exported,
+em.approved_for_print {
+  color: #564990;
+  background: #f0ecfc;
+}
+.noissues {
+  text-align: center;
+  padding: 12px;
+}
+.issue-summary,
+.deadline {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 11px 0;
+}
+dialog .commands {
+  margin: 16px 0;
+}
+.history {
+  border-left: 3px solid #a9cdc1;
+  padding: 5px 12px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.history p {
+  font-size: 13px;
+  margin: 2px 0;
+}
+details {
+  margin-top: 14px;
+}
+summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.pagegrid,
+.preview {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-height: 165px;
+  overflow: auto;
+  padding: 8px 0;
+}
+.pagegrid span {
+  border: 1px solid var(--line);
+  padding: 12px 8px;
+  min-width: 36px;
+  text-align: center;
+}
+.chip {
+  display: inline-block;
+  font-size: 13px;
+  color: var(--accent);
+  padding: 6px 10px;
+  margin: 6px 4px 0 0;
+  border-radius: 7px;
+  background: #eff5f1;
+}
+.weekpick {
+  justify-content: space-between;
+}
+.weekpick label {
+  align-items: center;
+}
+.cutoff {
+  display: grid;
+  grid-template-columns: 1fr 80px 130px;
+  gap: 10px;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 14px;
+}
+.dateadd {
+  align-items: flex-end;
+}
+.dateadd label {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .cell button,
+  .cell > span {
+    padding: 7px;
+  }
+  .monthgrid {
+    min-width: 760px;
+  }
+  .planner .sheet {
+    overflow-x: auto;
+  }
+}
+@media (max-width: 650px) {
+  .planner .commands {
+    gap: 4px;
+  }
+  .planner button,
+  .planner input,
+  .planner select {
+    font-size: 13px;
+    padding: 9px;
+  }
+  .metrics > div {
+    padding: 8px;
+  }
+  .metrics > button {
+    flex-basis: 100%;
+  }
+  .cutoff {
+    grid-template-columns: 1fr 58px 98px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .cutoff input {
+    padding: 8px 3px;
+  }
+  .cutoff label {
+    font-size: 12px;
+  }
+  .planner .tools {
+    gap: 7px;
+  }
+  .planner .tools input {
+    width: 73px;
+  }
+}

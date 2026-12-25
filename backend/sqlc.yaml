@@ -1,0 +1,35 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: internal/database/migrations
+    queries: internal/admin/sessions.sql
+    gen:
+      go:
+        package: sessions
+        out: internal/database/sessions
+        omit_unused_structs: true
+        overrides:
+          - db_type: uuid
+            go_type: string
+  - engine: postgresql
+    schema: internal/database/migrations
+    queries: internal/issues/queries.sql
+    gen:
+      go:
+        package: planning
+        out: internal/database/planning
+        omit_unused_structs: true
+        overrides:
+          - db_type: uuid
+            go_type: string
+  - engine: postgresql
+    schema: internal/database/migrations
+    queries: internal/commerce/queries.sql
+    gen:
+      go:
+        package: commercequery
+        out: internal/database/commercequery
+        omit_unused_structs: true
+        overrides:
+          - db_type: uuid
+            go_type: string

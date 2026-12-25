@@ -1,0 +1,5 @@
+emit: ["@typespec/openapi3"]
+options:
+  "@typespec/openapi3":
+    openapi-versions: ["3.1.0"]
+    output-file: contract.json

@@ -1,0 +1,220 @@
+.commerce {
+  margin-top: 32px;
+}
+.commerce .tools form {
+  width: min(390px, 100%);
+}
+.commerce .tools select:first-of-type {
+  margin-left: auto;
+}
+.client-row {
+  display: grid;
+  grid-template-columns:
+    40px minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 0.8fr)
+    20px;
+  align-items: center;
+  text-align: left;
+  gap: 15px;
+  width: 100%;
+  padding: 19px 22px;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.client-row:last-child {
+  border-bottom: none;
+}
+.client-row div span,
+.block-body span,
+.block-bottom span,
+.revision span,
+.catalog-context span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  margin-top: 3px;
+}
+.client-row em,
+.revision em {
+  display: inline-block;
+  margin: 3px 4px 0 0;
+}
+.duplicate > div {
+  border-top: 1px solid #e7b6ac;
+  margin-top: 10px;
+  padding-top: 8px;
+  overflow-wrap: anywhere;
+}
+.catalog-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-end;
+  margin-top: 22px;
+  padding: 16px 20px;
+  background: #e8f1ed;
+  border-radius: 11px;
+}
+.catalog-context label {
+  margin: 0;
+  min-width: 0;
+}
+.catalog-context label:first-child {
+  flex: 1;
+  max-width: 380px;
+  min-width: min(100%, 210px);
+}
+.catalog-context > div {
+  margin-left: auto;
+  overflow-wrap: anywhere;
+}
+.block-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(345px, 100%), 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.block-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 21px;
+  align-items: stretch;
+  text-align: left;
+  border-radius: 13px;
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+.block-card:hover {
+  background: white;
+  border-color: #65a591;
+  box-shadow: 0 4px 16px #284d4310;
+}
+.block-top,
+.block-body,
+.block-bottom,
+.rate-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.block-top,
+.rate-head {
+  justify-content: space-between;
+}
+.block-top strong {
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  font-size: 13px;
+}
+.block-body {
+  gap: 20px;
+}
+.block-body h2 {
+  font-size: 19px;
+}
+.block-body p {
+  font-size: 13px;
+  font-weight: 400;
+  margin: 4px 0;
+}
+.format {
+  width: 60px;
+  max-height: 92px;
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 1px solid #c5d4ce;
+  background: repeating-linear-gradient(#eef3f1 0 3px, #fbfcfb 3px 6px);
+  box-shadow: 2px 2px #e6ebe8;
+}
+.format i {
+  position: absolute;
+  background: #529682;
+  border: 1px solid var(--accent);
+}
+.block-bottom {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  margin-top: auto;
+}
+.block-bottom div {
+  margin-right: auto;
+}
+.block-bottom strong {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.block-bottom svg {
+  color: var(--muted);
+}
+.price-summary {
+  background: #eef6f1;
+  padding: 16px;
+  border-radius: 10px;
+  margin: 16px 0;
+}
+.revision {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.revision .rate-head {
+  margin-bottom: 5px;
+}
+.revision .rate-head strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.revision p {
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+dialog h2 {
+  overflow-wrap: anywhere;
+  max-width: 88%;
+}
+@media (max-width: 850px) {
+  .client-row {
+    grid-template-columns: 38px minmax(0, 1fr) 18px;
+    gap: 7px 12px;
+    padding: 14px;
+  }
+  .client-row > div {
+    grid-column: 2;
+  }
+  .client-row > svg {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .catalog-context > div {
+    margin-left: 0;
+  }
+  .commerce .tools select:first-of-type {
+    margin-left: 0;
+  }
+}
+@media (max-width: 500px) {
+  .commerce .tools {
+    gap: 6px;
+  }
+  .commerce .tools select {
+    max-width: 43%;
+    font-size: 13px;
+    padding: 10px 6px;
+  }
+  dialog .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  dialog form {
+    padding: 15px;
+  }
+  .catalog-context {
+    padding: 13px;
+  }
+  .block-card {
+    padding: 16px;
+  }
+}
