@@ -724,6 +724,17 @@ test("setup, publication, role, employee, audit and restricted session", async (
   await expect(page.locator(".monthly table").first().locator("tbody tr")).toHaveCount(1);
   await click(t("Обновить","Refresh"));
   await expect(page.locator(".monthly table").first().locator("tbody tr")).toHaveCount(1);
+  const xlsx=page.waitForEvent("download");
+  await click(t("Скачать Excel","Download Excel"));
+  const fileXlsx=await xlsx;
+  expect(fileXlsx.suggestedFilename()).toContain("2091-02.xlsx");
+  const reportBook=new (await import("exceljs")).default.Workbook();
+  await reportBook.xlsx.readFile(await fileXlsx.path());
+  const issueSheet=reportBook.getWorksheet(t("Выпуски","Issues"))!;
+  expect(issueSheet.rowCount).toBe(3);
+  expect(issueSheet.getCell("A2").value).toBe(t("Выпуск","Issue"));
+  expect(issueSheet.getCell("B3").value).toEqual(new Date("2091-02-01"));
+  expect(reportBook.getWorksheet(t("Экономика выпусков","Issue profitability"))).toBeDefined();
   const csv=page.waitForEvent("download");
   await click(t("Скачать CSV","Download CSV"));
   const downloaded=await csv;

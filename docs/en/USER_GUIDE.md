@@ -115,14 +115,14 @@ Choose a publication and month to see active issues, sales and unread notificati
 
 If booked sales are 5,250.50 and costs are 100.25 in the same currency, the result is 5,150.25. A customer payment reduces the outstanding order balance without adding revenue a second time. Viewing costs requires access to production, orders and payments. Editing them requires payment management rights as well.
 
-On the dashboard or in reports, select **Issue costs** to record or replace the total expenses for an issue. Enter zero explicitly if there are no costs. The result is booked ad sales less these costs. Payments are tracked separately. The total stays blank until all included issues have costs. The CSV export respects report filters.
+On the dashboard or in reports, select **Issue costs** to record or replace the total expenses for an issue. Enter zero explicitly if there are no costs. The result is booked ad sales less these costs. Payments are tracked separately. The total stays blank until all included issues have costs. Both CSV and Excel exports respect report filters.
 
 ### Monthly reports
 
 Choose a publication and month in **Reports**. The scheduled date determines
 which issues appear. Select a timing category to filter the results. Users with
 sales access can review paid and free placements and sales by employee.
-Download CSV to work with the filtered figures.
+Choose **Download CSV** or **Download Excel** (.xlsx). Both use the interface language for column headings. Excel opens with an issues sheet. Depending on your permissions, separate sheets show ad sales, sales by salesperson and format, and issue profitability. Mixed-currency totals and amounts over 15 digits are saved as text to preserve their values.
 
 ![Monthly production and sales](images/reports.png)
 

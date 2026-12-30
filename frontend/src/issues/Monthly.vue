@@ -5,7 +5,8 @@ import Desk from "./Desk.vue";
 import { finance, price } from "./finance";
 import Finance from "./Finance.vue";
 import { can, message, type Schema } from "../api";
-import { t } from "../i18n";
+import { day, money, type Sheet, type Entry } from "./exportCells";
+import { t, locale } from "../i18n";
 import { formatAmount } from "../payments/service";
 import {
   planning,
@@ -125,15 +126,26 @@ const counts = computed(() =>
     }))
     .filter((x) => x.key !== "unknown" || x.n),
 );
-function totals(rows: Sale[]) {
-  const { paid, free, sums } = summarize(rows);
+const display = (v: Entry) => (typeof v === "object" ? v.text : v);
+const date = (iso: string) => day(dateLabel(iso), iso, locale.value);
+function exportTotals({
+  paid,
+  free,
+  sums,
+}: ReturnType<typeof summarize>): Entry[] {
+  const text =
+    sums
+      .map((s) => formatAmount(String(s.amount), s.scale, s.currency))
+      .join(" + ") || "—";
+  const s = sums[0];
   return [
     paid,
     free,
-    sums
-      .map((s) => formatAmount(String(s.amount), s.scale, s.currency))
-      .join(" + ") || "—",
+    sums.length === 1 ? money(text, s.amount, s.scale, s.currency) : text,
   ];
+}
+function totals(rows: Sale[]) {
+  return exportTotals(summarize(rows)).map(display);
 }
 const metrics = computed(() => [
   t("reports.paid"),
@@ -141,24 +153,24 @@ const metrics = computed(() => [
   t("reports.amount"),
 ]);
 const rows = computed(() =>
-  visible.value.map((i) => ({
-    id: i.id,
-    cells: [
+  visible.value.map((i) => {
+    const entries: Entry[] = [
       i.prefix + i.number,
-      dateLabel(i.date),
+      date(i.date),
       stages[i.status],
       i.pages,
-      ...(props.reports
-        ? [
-            i.released ? dateLabel(i.released) : "—",
-            t(`reports.${timing(i)}` as const),
-          ]
-        : []),
-      ...(commercial.value
-        ? totals(sales.value.filter((s) => s.issue === i.id))
-        : []),
-    ],
-  })),
+    ];
+    if (props.reports)
+      entries.push(
+        i.released ? date(i.released) : "—",
+        t(`reports.${timing(i)}` as const),
+      );
+    if (commercial.value)
+      entries.push(
+        ...exportTotals(summarize(sales.value.filter((s) => s.issue === i.id))),
+      );
+    return { id: i.id, entries, cells: entries.map(display) };
+  }),
 );
 const headers = computed(() => [
   t("reports.issue"),
@@ -180,96 +192,128 @@ const groups = computed(() =>
       items.push(s);
       map.set(key, items);
     }
+    const entries = [...map.values()].map((items) => [
+      items[0][field],
+      ...exportTotals(summarize(items)),
+    ]);
     return {
+      entries,
       title: field === "seller" ? t("reports.bySeller") : t("reports.byBlock"),
       headers: [t(`reports.${field}` as const), ...metrics.value],
-      rows: [...map.values()].map((items) => [
-        items[0][field],
-        ...totals(items),
-      ]),
+      rows: entries.map((row) => row.map(display)),
     };
   }),
 );
-function download() {
-  const data = [
-    [
-      t("reports.publication"),
-      pubs.value.find((p) => p.id === pub.value)?.name || "",
-      t("reports.month"),
-      month.value,
-    ],
-    [
-      t("reports.timing"),
-      t(`reports.${periodFilter.value}` as const),
-      t("reports.total"),
-      rows.value.length,
-    ],
-    [],
-    headers.value,
-    ...rows.value.map((r) => r.cells),
-  ];
-  if (commercial.value)
-    data.push(
-      [],
-      [t("reports.sales"), ...metrics.value],
-      ["", ...totals(subset.value)],
-    );
-  if (commercial.value)
-    for (const g of groups.value)
-      data.push(
-        [],
-        [
-          g.title,
-          selected.value
-            ? rows.value.find((r) => r.id === selected.value)?.cells[0] || ""
-            : t(`reports.${periodFilter.value}` as const),
-        ],
-        g.headers,
-        ...g.rows,
-      );
-  if (commercial.value && (can("payments.read") || can("payments.manage"))) {
-    data.push(
-      [],
-      [t("desk.money")],
+const exporting = ref(false),
+  exportError = ref("");
+async function download(kind: "csv" | "xlsx") {
+  if (exporting.value) return;
+  exporting.value = true;
+  exportError.value = "";
+  try {
+    const filename = "PressDesk-" + pub.value + "-" + month.value + "." + kind;
+    const metadata = [
       [
-        t("reports.issue"),
-        t("reports.plan"),
-        t("reports.amount"),
-        t("desk.cost"),
-        t("desk.profit"),
+        t("reports.publication"),
+        pubs.value.find((p) => p.id === pub.value)?.name || "",
+        t("reports.month"),
+        month.value,
       ],
-    );
-    for (const r of finance(visible.value, subset.value)) {
-      data.push([
-        r.i.prefix + r.i.number,
-        dateLabel(r.i.date),
-        price(r.amount, r.scale, r.currency),
-        r.cost ? formatAmount(r.cost.amount, r.scale, r.currency) : "—",
-        r.profit === undefined ? "—" : price(r.profit, r.scale, r.currency),
-      ]);
+      [
+        t("reports.timing"),
+        t(`reports.${periodFilter.value}` as const),
+        t("reports.total"),
+        rows.value.length,
+      ],
+    ];
+    const context = selected.value
+      ? (rows.value[0]?.cells[0] ?? "")
+      : metadata[1][1];
+
+    const sheets: Sheet[] = [
+      {
+        title: t("common.issues"),
+        headers: headers.value,
+        rows: rows.value.map((r) => r.entries),
+      },
+    ];
+    if (commercial.value) {
+      sheets.push({
+        title: t("reports.sales"),
+        headers: [t("reports.sales"), ...metrics.value],
+        rows: [[context, ...exportTotals(summarize(subset.value))]],
+      });
+      for (const g of groups.value)
+        sheets.push({
+          csvHeading: [g.title, context],
+          title: g.title,
+          headers: g.headers,
+          rows: g.entries,
+        });
+      if (can("payments.read") || can("payments.manage")) {
+        sheets.push({
+          csvHeading: [t("desk.money")],
+          title: t("desk.money"),
+          headers: [
+            t("reports.issue"),
+            t("reports.plan"),
+            t("reports.amount"),
+            t("desk.cost"),
+            t("desk.profit"),
+          ],
+          rows: finance(visible.value, subset.value).map((r) => {
+            const amount = (n: bigint) =>
+              money(price(n, r.scale, r.currency), n, r.scale, r.currency);
+            return [
+              r.i.prefix + r.i.number,
+              date(r.i.date),
+              amount(r.amount),
+              r.cost ? amount(BigInt(r.cost.amount)) : "—",
+              r.profit === undefined ? "—" : amount(r.profit),
+            ];
+          }),
+        });
+      }
     }
-  }
-  const csv = data
-    .map((row) =>
-      row
-        .map(
-          (v) =>
-            '"' +
-            String(v)
-              .replace(/^(?=\s*[=+@-])/, "'")
-              .replaceAll('"', '""') +
-            '"',
+    let blob: Blob;
+    if (kind === "xlsx") {
+      const { workbook } = await import("./workbook");
+      blob = new Blob([await workbook(sheets, metadata.flat().join(" · "))], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+    } else {
+      const data: Entry[][] = [...metadata];
+      for (const s of sheets) {
+        data.push([]);
+        if (s.csvHeading) data.push(s.csvHeading);
+        data.push(s.headers, ...s.rows);
+      }
+      const csv = data
+        .map((row) =>
+          row
+            .map(
+              (v) =>
+                '"' +
+                String(display(v))
+                  .replace(/^(?=\s*[=+@-])/, "'")
+                  .replaceAll('"', '""') +
+                '"',
+            )
+            .join(";"),
         )
-        .join(";"),
-    )
-    .join("\r\n");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }),
-  );
-  a.download = "PressDesk-" + pub.value + "-" + month.value + ".csv";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        .join("\r\n");
+      blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" });
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  } catch {
+    exportError.value = t("reports.exportError");
+  } finally {
+    exporting.value = false;
+  }
 }
 </script>
 <template>
@@ -286,10 +330,16 @@ function download() {
               : t("common.layout_and_pdf")
         }}
       </h1>
-      <button v-if="reports && rows.length" @click="download">
-        {{ t("reports.csv") }}
-      </button>
+      <div v-if="reports && rows.length" class="downloads">
+        <button :disabled="exporting" @click="download('csv')">
+          {{ t("reports.csv") }}
+        </button>
+        <button :disabled="exporting" @click="download('xlsx')">
+          {{ t("reports.xlsx") }}
+        </button>
+      </div>
     </div>
+    <p v-if="exportError" role="alert">{{ exportError }}</p>
     <div class="filters filter-panel">
       <label
         >{{ t("reports.publication")
@@ -578,5 +628,13 @@ p {
     width: 100%;
     background: var(--soft);
   }
+}
+</style>
+
+<style scoped>
+.downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
 }
 </style>

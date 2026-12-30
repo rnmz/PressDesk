@@ -16,7 +16,7 @@ PressDesk is a self-hosted web app for teams that sell advertising and produce p
 
 **Recover work without publishing a revision.** PressDesk autosaves a private draft on the server. Save a version when the team should see your changes. You can reopen an earlier version without overwriting history.
 
-**Check the economics of each issue.** Record costs and compare them with booked ad sales. [Reports](docs/en/USER_GUIDE.md#issue-profitability) show the result per currency and include it in CSV exports. Missing costs leave the result blank until you enter them.
+**Check the economics of each issue.** Record costs and compare them with booked ad sales. [Reports](docs/en/USER_GUIDE.md#issue-profitability) show the result per currency and include it in CSV and Excel exports. Missing costs leave the result blank until you enter them.
 
 ## From booking to publication
 
@@ -29,7 +29,7 @@ A bookstore buys a quarter-page ad in three consecutive issues. Enter the order 
 | **Design** | Reuse page masters, fonts and logos. Import a PDF page, edit text and images, and link artwork to a booking. |
 | **Proof** | Check for missing placements, overlapping frames and text overflow. Download a single-page proof before approving the issue. |
 | **Publish** | Export a saved layout, retain previous PDFs and record the actual publication date separately. |
-| **Review** | Compare scheduled and actual dates, inspect sales by issue or salesperson, and download CSV reports. |
+| **Review** | Compare scheduled and actual dates, inspect sales by issue or salesperson, and download reports in CSV or Excel (.xlsx). |
 
 ![Reserve space in the layout editor using a map of available pages](docs/en/images/booking.png)
 

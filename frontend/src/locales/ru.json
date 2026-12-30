@@ -854,6 +854,8 @@
   "reports.open": "Открыть вёрстку",
   "reports.loading": "Загрузка…",
   "reports.refresh": "Обновить",
+  "reports.xlsx": "Скачать Excel",
+  "reports.exportError": "Не удалось выгрузить отчёт. Попробуйте ещё раз.",
   "reports.csv": "Скачать CSV",
   "reports.noMatch": "Нет выпусков с выбранным сроком выхода.",
   "orders.issueScope": "Заказы выпуска",

@@ -252,3 +252,7 @@ Use issue dates and publication time zones for monthly dashboards. Expenses are 
 ## ADR-040 — Reservation lifecycle
 
 Cancel a placement and release its frame in the same transaction. Append an immutable layout version per affected issue and preserve unrelated frames and resolved assets. Reject stale and overlapping ad bookings. A private draft is consumed only when its revision matches the editor's copy.
+
+## ADR-041 — Localized report downloads
+
+CSV and XLSX share filtered report rows and permission checks. Load ExcelJS on demand. Keep mixed currencies and amounts exceeding Excel precision as text.

@@ -854,6 +854,8 @@
   "reports.open": "Open layout",
   "reports.loading": "Loading…",
   "reports.refresh": "Refresh",
+  "reports.xlsx": "Download Excel",
+  "reports.exportError": "Could not export the report. Try again.",
   "reports.csv": "Download CSV",
   "reports.noMatch": "No issues match this timing filter.",
   "orders.issueScope": "Issue orders",
