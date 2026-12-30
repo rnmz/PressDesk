@@ -1,6 +1,6 @@
 # PressDesk development guide
 
-[Project overview](../../README.md) · [Technology choices](TECH_STACK.md) · [Product specification](PRODUCT_SPEC.md)
+[Project overview](../README.md) · [Technology choices](TECH_STACK.md) · [Product specification](PRODUCT_SPEC.md)
 
 ## Quick start on Windows
 

@@ -243,6 +243,4 @@ the original order materials. Layout JSON is limited to 32 MiB.
 
 ## ADR-038 — Repository documentation
 
-Keep the project overview in the root README. Store documentation and local
-screenshots under docs/en and docs/ru. Keep agent instructions
-in .agents and use relative links for both hosting platforms.
+Keep the project overview in the root README. Reserve docs/en and docs/ru for user guides, operating instructions and screenshots. Keep specifications, audits, development notes, project rules and planning documents in .agents. Use repository-relative links.

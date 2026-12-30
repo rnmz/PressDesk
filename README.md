@@ -4,7 +4,7 @@
 
 PressDesk is a self-hosted web app for teams that sell advertising and produce print issues. Sales staff book ads against specific issues. Designers see which placements still need space. Editors check proofs, approve the issue and record when it was published.
 
-[Quick start](#quick-start) · [User guide](docs/en/USER_GUIDE.md) · [Development](docs/en/DEVELOPMENT.md) · [Architecture](docs/en/ARCHITECTURE.md) · [The Unlicense](LICENSE)
+[Quick start](#quick-start) · [User guide](docs/en/USER_GUIDE.md) · [Running PressDesk](docs/en/OPERATIONS.md) · [The Unlicense](LICENSE)
 
 ![PressDesk monthly production report with issue dates, deadlines and advertising sales](docs/en/images/reports.png)
 
@@ -47,7 +47,7 @@ Open [127.0.0.1:5173](http://127.0.0.1:5173) and use your setup token to create 
 
 - **Payments are simulated.** The ledger tracks allocations, refunds and reversals. PressDesk does not charge customers.
 - **PDF output is RGB.** Confirm the printer’s requirements for PDF/X, CMYK and color profiles. Imported scans remain images. Text extraction does not include OCR.
-- **The local setup uses HTTP.** Read the [deployment guide](docs/en/SECURITY.md) before allowing network access. Back up PostgreSQL and the [file store](docs/en/FILE_STORAGE.md) together.
+- **The local setup uses HTTP.** Keep the local setup private. [Back up the database and files together](docs/en/OPERATIONS.md#backups).
 
 ## Inside the repository
 
@@ -56,7 +56,7 @@ Open [127.0.0.1:5173](http://127.0.0.1:5173) and use your setup token to create 
 | [`backend/`](backend/) | Go service, PostgreSQL migrations, file storage and Chromium PDF rendering |
 | [`frontend/`](frontend/) | Vue 3, TypeScript, Vite and Playwright browser tests |
 | [`api/`](api/) | TypeSpec definitions used to generate OpenAPI and client types |
-| [`docs/en/`](docs/en/) | Product specifications, operating guides and engineering decisions |
+| [`docs/en/`](docs/en/) | User guide, startup instructions and backups |
 
 ## License
 

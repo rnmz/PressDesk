@@ -2,7 +2,7 @@
 
 ## Getting started
 
-1. Start the application using the [README](../../README.md). On first sign-in, create an administrator using the code shown in the terminal.
+1. Start the application using the [README](../../README.md). On first sign-in, create an administrator using the setup token configured at launch.
 2. Add a publication and set its page format, currency and time zone.
 3. In Issues, save a schedule, preview dates and generate the issues.
 4. In Blocks and tariffs, add an advertising block and set a price.
