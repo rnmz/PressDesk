@@ -52,8 +52,9 @@ type Document struct {
 	Pages         []Page  `json:"pages"`
 }
 type SaveInput struct {
-	Version  int      `json:"version"`
-	Document Document `json:"document"`
+	DraftRevision *int     `json:"draftRevision,omitempty"`
+	Version       int      `json:"version"`
+	Document      Document `json:"document"`
 }
 type ExportInput struct {
 	Version int `json:"version"`
@@ -68,6 +69,7 @@ type Attachment struct {
 	DownloadURL string `json:"downloadUrl"`
 }
 type Ad struct {
+	Pending     bool         `json:"pending,omitempty"`
 	ID          string       `json:"id"`
 	Headline    string       `json:"headline"`
 	Body        string       `json:"body"`
@@ -195,13 +197,16 @@ func problems(d Document, ads []Ad) []string {
 				continue
 			}
 			for _, b := range p.Elements[i+1:] {
-				if a.X < b.X+b.Width && b.X < a.X+a.Width && a.Y < b.Y+b.Height && b.Y < a.Y+a.Height {
+				if intersects(a, b) {
 					out = append(out, "OVERLAP")
 				}
 			}
 		}
 	}
 	for _, ad := range ads {
+		if ad.Pending {
+			out = append(out, "MATERIAL_PENDING")
+		}
 		if !placed[ad.ID] {
 			out = append(out, "AD_MISSING")
 		}
@@ -220,4 +225,8 @@ func hasArtwork(d Document, p Page) bool {
 	}
 	i := masterIndex(p, total)
 	return i >= 0 && i < len(d.Design.Masters) && d.Design.Masters[i].Background != ""
+}
+
+func intersects(a, b Element) bool {
+	return a.X < b.X+b.Width && b.X < a.X+a.Width && a.Y < b.Y+b.Height && b.Y < a.Y+a.Height
 }

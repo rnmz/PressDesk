@@ -10,6 +10,14 @@ Use `docker compose ps` to check service status. If the sign-in page does not lo
 
 Run `docker compose down` to stop the services. Avoid `-v` because it removes the data volumes.
 
+## Upgrading to v2 beta
+
+1. Ask editors to save their work and stop the running instance. [Back up both volumes](#backups). Keep a copy of the previous release and its configuration.
+2. Open the `dev` version in the same Compose project with the same `.env` and volume names. Run `docker compose up -d --build`. PressDesk applies database migrations at startup.
+3. Sign in with an existing account. Check an existing issue, an attachment and an exported PDF before resuming work. An unexpected first-time setup screen can mean the app is using an empty database. Check the project and volumes before proceeding.
+
+To roll back, stop the beta and restore the matching pre-upgrade database and files with the previous release.
+
 ## Backups
 
 Keep a matching copy of both volumes. The database in `pgdata` holds orders, issue records and layout versions. The files in `pressdeskdata` include uploaded artwork and exported PDFs.

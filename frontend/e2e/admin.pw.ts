@@ -23,12 +23,14 @@ test("setup, publication, role, employee, audit and restricted session", async (
     for (const width of [1366, 390]) {
       await target.setViewportSize({ width, height: 820 });
       await target.evaluate(() => document.fonts.ready.then(() => undefined));
+      await target.mouse.move(0,0);
       await target.screenshot({path: dir + "/" + name + width + ".png", animations:"disabled"});
       const extra = await target.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       expect.soft(extra, name + " at " + width).toBeLessThanOrEqual(1);
     }
     await target.setViewportSize(initial);
   };
+  const publicationName = t("Вестник города", "City Gazette");
   const save = async () => {
     await click(t("Сохранить", "Save"));
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -127,9 +129,9 @@ test("setup, publication, role, employee, audit and restricted session", async (
   );
   await page.keyboard.press("Escape");
   await click(t("Добавить издание", "Add publication"));
-  await field(t("Название", "Name")).fill("Вестник города");
+  await field(t("Название", "Name")).fill(publicationName);
   await save();
-  await page.getByText("Вестник города").click();
+  await page.getByText(publicationName).click();
   await field(t("Число полос", "Number of pages")).fill("16");
   await save();
   await page.reload();
@@ -137,11 +139,11 @@ test("setup, publication, role, employee, audit and restricted session", async (
   await field(t("Поиск", "Search")).fill("Missing");
   await field(t("Поиск", "Search")).press("Enter");
   await click(t("Сбросить фильтры", "Clear filters"));
-  await expect(page.getByText("Вестник города")).toBeVisible();
+  await expect(page.getByText(publicationName)).toBeVisible();
   await field(t("Статус", "Status")).selectOption("inactive");
-  await expect(page.getByText("Вестник города")).toHaveCount(0);
+  await expect(page.getByText(publicationName)).toHaveCount(0);
   await field(t("Статус", "Status")).selectOption("active");
-  await expect(page.getByText("Вестник города")).toBeVisible();
+  await expect(page.getByText(publicationName)).toBeVisible();
   await click(t("Обновить", "Refresh"));
   await nav(t("Дизайн и шаблоны","Design and templates"));
   const designForm=page.locator("#design-form");
@@ -728,6 +730,7 @@ test("setup, publication, role, employee, audit and restricted session", async (
   expect(downloaded.suggestedFilename()).toContain("2091-02.csv");
   const content=await (await import("node:fs/promises")).readFile(await downloaded.path(),"utf8");
   expect(content).toContain(t("01.02.2091","01/02/2091"));
+  expect(content).toContain(t("Экономика выпусков","Issue profitability"))
   expect(content).not.toContain(t("03.02.2091","03/02/2091"));
   await nav(t("Платежи", "Payments"));
   if (!english) {
@@ -799,7 +802,7 @@ test("setup, publication, role, employee, audit and restricted session", async (
       ads: [
         {
           kind: "free",
-          headline: "Городская библиотека",
+          headline: t("Городская библиотека","City Library"),
           body: "Вход свободный",
           contacts: "",
           notes: "",
@@ -815,6 +818,55 @@ test("setup, publication, role, employee, audit and restricted session", async (
       "orders/" + o.id + "/appearances/" + o.ads[0].issues[0].appearanceId;
     await status("orders/" + free.id, 1, "awaiting_confirmation");
     await status("orders/" + free.id, 2, "confirmed");
+    const scope="?pub="+source.publicationId+"&month=2091-02"
+    await page.goto(url+"/#/dashboard"+scope)
+    await expect(page.locator(".summary")).toBeVisible()
+    await review("dashboard")
+    await expect(page.locator(".entry").first()).toContainText(/5.250[.,]50/)
+    await page.locator(".entry button").first().click()
+    await page.locator("dialog input").fill("100.25")
+    await click(t("Сохранить","Save"))
+    await expect(page.locator(".entry").first()).toContainText(/100[.,]25/)
+    expect((await write(issue+"/cost",{version:0,currency:"RUB",scale:2,amount:"1"},"PUT")).status()).toBe(409)
+    await expect(page.locator(".entry").first()).toContainText(/5.150[.,]25/)
+    await page.goto(url+"/#/notifications"+scope)
+    await review("notifications")
+    await click(t("Отметить прочитанным","Mark as read"))
+    await expect(page.getByText(t("За выбранный месяц нет новых уведомлений","No new notifications for this month"))).toBeVisible()
+    await page.getByLabel(t("Показать прочитанные","Show read notifications")).check()
+    await expect(page.locator(".item").first()).toBeVisible()
+    await page.goto(url+"/#/layout?issue="+issueList.items[0].id+"&appearance="+free.ads[0].issues[0].appearanceId)
+    await expect(page.locator(".booking select")).toHaveValue(free.ads[0].issues[0].appearanceId)
+    await page.locator(".booking select").selectOption(free.ads[0].issues[0].appearanceId)
+    await review("booking")
+    await page.locator(".booking .map button").nth(4).click()
+    await expect(page.locator(".canvas-element.ad")).toHaveCount(1)
+    await page.locator(".booking select").selectOption(free.ads[0].issues[0].appearanceId)
+    await expect(page.locator(".booking .map button").nth(4)).toBeDisabled()
+    await page.locator(".booking .map button").nth(5).click()
+    await expect(page.locator(".canvas-element.ad")).toHaveCount(1)
+    await click(t("Отменить действие","Undo"))
+    await expect(page.getByText(t("Личный черновик сохранён","Private draft saved"))).toBeVisible()
+    const draft=await (await request.get(api+issue+"/layout/draft")).json()
+    expect(draft.document.pages[5].elements).toHaveLength(0)
+    expect(draft.document.pages[4].elements[0].appearanceId).toBe(free.ads[0].issues[0].appearanceId)
+    expect((await write(issue+"/layout/draft",{...draft,revision:draft.revision-1},"PUT")).status()).toBe(409)
+    expect((await write(issue+"/layout",{document:draft.document,version:draft.base,draftRevision:draft.revision-1},"PUT")).status()).toBe(409)
+    page.once("dialog", dialog=>dialog.accept())
+    await page.reload()
+    page.once("dialog", dialog=>dialog.accept())
+    await click(t("Восстановить черновик","Recover draft"))
+    await click(t("Сохранить версию","Save version"))
+    await expect(page.getByText(t("Версия макета сохранена.","Layout version saved."))).toBeVisible()
+    const reserved=await (await request.get(api+issue+"/layout")).json()
+    expect(reserved.problems).toContain("MATERIAL_PENDING")
+    expect((await (await request.get(api+issue+"/layout/draft")).json()).document).toBeFalsy()
+    await page.locator(".workbar summary").first().click()
+    await expect(page.locator(".version-row")).toHaveCount(2)
+    page.once("dialog", dialog=>dialog.accept())
+    await page.locator(".version-row button").last().click()
+    await expect(page.getByRole("button",{name:t("Сохранить версию","Save version")})).toBeEnabled()
+    await click(t("Отменить действие","Undo"))
     await status(placement(free), 1, "prepared");
     const issueCard=url+"/#/issues?issue="+issueList.items[0].id
     const transitionIssue=async (action:string)=>{
@@ -996,7 +1048,7 @@ test("setup, publication, role, employee, audit and restricted session", async (
   await field(t("Электронная почта", "Email")).fill("reader@example.org");
   await field(t("Пароль", "Password")).fill(pass);
   await click(t("Войти", "Sign in"));
-  await expect(page.getByText("Вестник города")).toBeVisible();
+  await expect(page.getByText(publicationName)).toBeVisible();
   await expect(
     page.getByRole("link", { name: t("Клиенты", "Customers") }),
   ).toHaveCount(0);
@@ -1020,7 +1072,7 @@ test("setup, publication, role, employee, audit and restricted session", async (
   ).toHaveCount(0);
   await nav(t("Издания", "Publications"));
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByText("Вестник города").click();
+  await page.getByText(publicationName).click();
   await expect(field(t("Название", "Name"))).toBeDisabled();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),

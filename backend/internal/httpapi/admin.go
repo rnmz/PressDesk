@@ -41,7 +41,7 @@ func bodyLimit(method, path, pattern, mediaType string, uploadLimit int64) int64
 		return 20 << 20
 	case attachmentUpload:
 		return (media.Store{Limit: uploadLimit}).MaxSize()
-	case method == "PUT" && strings.HasSuffix(path, "/layout"):
+	case method == "PUT" && (strings.HasSuffix(path, "/layout") || strings.HasSuffix(path, "/layout/draft")):
 		return 32 << 20
 	case method == "POST" && pattern == "/api/v1/orders":
 		return largeBodyLimit

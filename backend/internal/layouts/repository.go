@@ -65,19 +65,19 @@ func load(ctx context.Context, tx *sql.Tx, id string) (State, map[string]resolve
 		s.Design = &style
 		s.Document.Design = s.Design
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT ai.id,a.headline,a.body,a.contacts,ai.width,ai.height,
+	rows, err := tx.QueryContext(ctx, `SELECT ai.status='planned',ai.id,a.headline,a.body,a.contacts,ai.width,ai.height,
 	 coalesce((SELECT jsonb_agg(jsonb_build_object('id',f.id,'fileName',f.file_name,'contentType',f.content_type,
 	 'size',f.size,'sha256',f.sha256,'created',f.created,'downloadUrl','/api/v1/issues/'||ai.issue_id||'/layout/assets/'||f.id) ORDER BY f.created)
-	 FROM pressdesk.ad_attachments f WHERE f.ad_id=a.id),'[]')
+	 FROM pressdesk.ad_attachments f WHERE f.ad_id=a.id AND ai.status!='planned'),'[]')
 	 FROM pressdesk.ad_issues ai JOIN pressdesk.ads a ON a.id=ai.ad_id
-	 WHERE ai.issue_id=$1 AND ai.status IN ('prepared','placed','proofed','published') ORDER BY ai.id`, id)
+	 JOIN pressdesk.orders o ON o.id=a.order_id WHERE ai.issue_id=$1 AND (ai.status IN ('prepared','placed','proofed','published') OR (ai.status='planned' AND o.status IN ('confirmed','in_progress'))) ORDER BY ai.status='planned',ai.id`, id)
 	if err != nil {
 		return s, r, status, err
 	}
 	for rows.Next() {
 		var a Ad
 		var raw []byte
-		if err = rows.Scan(&a.ID, &a.Headline, &a.Body, &a.Contacts, &a.Width, &a.Height, &raw); err != nil {
+		if err = rows.Scan(&a.Pending, &a.ID, &a.Headline, &a.Body, &a.Contacts, &a.Width, &a.Height, &raw); err != nil {
 			rows.Close()
 			return s, r, status, err
 		}
@@ -135,9 +135,14 @@ func load(ctx context.Context, tx *sql.Tx, id string) (State, map[string]resolve
 func resolve(ctx context.Context, tx *sql.Tx, d Document, ads []Ad) (map[string]resolved, error) {
 	out := map[string]resolved{}
 	for _, p := range d.Pages {
-		for _, e := range p.Elements {
+		for index, e := range p.Elements {
 			if e.Kind != "ad" {
 				continue
+			}
+			for j, b := range p.Elements {
+				if j != index && !b.Backdrop && intersects(e, b) {
+					return nil, NotReady
+				}
 			}
 			var ad *Ad
 			for i := range ads {
@@ -146,7 +151,7 @@ func resolve(ctx context.Context, tx *sql.Tx, d Document, ads []Ad) (map[string]
 					break
 				}
 			}
-			if ad == nil {
+			if ad == nil || e.Width != ad.Width || e.Height != ad.Height || ad.Pending && e.AttachmentID != "" {
 				return nil, admin.Invalid
 			}
 			lines := []string{ad.Headline}

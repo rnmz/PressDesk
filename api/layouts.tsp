@@ -71,6 +71,7 @@ model LayoutDocument {
   pages: LayoutPage[];
 }
 model LayoutAd {
+  pending?: boolean;
   id: string;
   headline: string;
   body: string;
@@ -103,6 +104,7 @@ model LayoutState {
   editable: boolean;
 }
 model LayoutSave {
+  draftRevision?: int32;
   version: int32;
   document: LayoutDocument;
 }
@@ -154,3 +156,10 @@ interface Layouts {
       }
     | Failure;
 }
+
+model LayoutRevision {version:int32; author:string; created:string;}
+model Recovery {base:int32;revision:int32;document?:LayoutDocument;}
+@get @route("/issues/{id}/layout/history") op revisions(@path id:string):LayoutRevision[] | Failure;
+@get @route("/issues/{id}/layout/history/{version}") op snapshot(@path id:string,@path version:int32):LayoutDocument | Failure;
+@get @route("/issues/{id}/layout/draft") op recovery(@path id:string):Recovery | Failure;
+@put @route("/issues/{id}/layout/draft") op autosave(...Write,@path id:string,@body data:Recovery):Recovery | Failure;

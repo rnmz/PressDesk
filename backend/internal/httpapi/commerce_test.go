@@ -313,7 +313,17 @@ func checkOrders(t *testing.T, call func(string, string, string, int) string, bi
 	if err := json.Unmarshal([]byte(get("issues/"+issueOne+"/layout")), &layout); err != nil {
 		t.Fatal(err)
 	}
-	layout.Document.Pages[0].Elements[0].X++
+	pageIndex := -1
+	for n, p := range layout.Document.Pages {
+		if len(p.Elements) > 0 && p.Elements[0].AppearanceID == appearance.AppearanceID {
+			pageIndex = n
+			break
+		}
+	}
+	if pageIndex < 0 {
+		t.Fatal("missing prepared placement")
+	}
+	layout.Document.Pages[pageIndex].Elements[0].X++
 	save := func() {
 		data, _ := json.Marshal(layouts.SaveInput{Version: layout.Version, Document: layout.Document})
 		call("PUT", "issues/"+issueOne+"/layout", string(data), 200)
@@ -321,18 +331,42 @@ func checkOrders(t *testing.T, call func(string, string, string, int) string, bi
 	}
 	save()
 	post("orders/"+order.ID+"/appearances/"+appearance.AppearanceID+"/status", `{"version":5,"status":"proofed"}`, 200)
-	layout.Document.Pages[0].Elements = []layouts.Element{}
+	original := layout.Document.Pages[pageIndex].Elements[0]
+	bad := original
+	bad.Width--
+	layout.Document.Pages[pageIndex].Elements[0] = bad
+	invalid, _ := json.Marshal(layouts.SaveInput{Version: layout.Version, Document: layout.Document})
+	call("PUT", "issues/"+issueOne+"/layout", string(invalid), 400)
+	layout.Document.Pages[pageIndex].Elements = []layouts.Element{original, {ID: "80000000-0000-4000-8000-000000000001", Kind: "rectangle", X: original.X, Y: original.Y, Width: 1, Height: 1}}
+	conflict, _ := json.Marshal(layouts.SaveInput{Version: layout.Version, Document: layout.Document})
+	call("PUT", "issues/"+issueOne+"/layout", string(conflict), 409)
+	layout.Document.Pages[pageIndex].Elements = []layouts.Element{}
 	save()
 	if !strings.Contains(get("orders/"+order.ID), `"status":"prepared"`) {
 		t.Fatal("deleted frame still proofed")
 	}
+	layout.Document.Pages[pageIndex].Elements = []layouts.Element{original}
+	save()
 	freeAppearance := detail.Order.Ads[1].Issues[0]
 	post(fmt.Sprintf("orders/%s/appearances/%s/status", order.ID, freeAppearance.AppearanceID), `{"version":1,"status":"cancelled","reason":"Клиент отозвал объявление"}`, 200)
+	var freed layouts.State
+	path := "issues/" + issueOne + "/layout"
+	if err := json.Unmarshal([]byte(get(path)), &freed); err != nil || freed.Version != layout.Version+1 || strings.Contains(get(path), freeAppearance.AppearanceID) || !strings.Contains(get(path), appearance.AppearanceID) {
+		t.Fatal("cancellation did not release exactly one booking", err)
+	}
+	stale, _ := json.Marshal(layouts.SaveInput{Version: layout.Version, Document: layout.Document})
+	call("PUT", path, string(stale), 409)
+	if !strings.Contains(get(path+"/history/"+fmt.Sprint(layout.Version)), freeAppearance.AppearanceID) {
+		t.Fatal("history was mutated")
+	}
 	if !strings.Contains(get("orders/"+order.ID), "Клиент отозвал объявление") {
 		t.Fatal("appearance reason history missing")
 	}
 	post("orders/"+order.ID+"/status", `{"version":4,"status":"cancelled","reason":"Клиент отказался"}`, 200)
 	post(fmt.Sprintf("orders/%s/appearances/%s/status", order.ID, appearance.AppearanceID), `{"version":4,"status":"published","reason":""}`, 409)
+	if strings.Contains(get(path), appearance.AppearanceID) {
+		t.Fatal("order cancellation left a frame")
+	}
 	if !strings.Contains(get("orders/"+order.ID), `"currencyTotals":[]`) {
 		t.Fatal("cancelled placements remain in active total")
 	}

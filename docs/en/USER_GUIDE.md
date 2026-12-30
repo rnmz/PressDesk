@@ -68,7 +68,7 @@ Administrators assign permissions to roles and roles to employees. If an action 
 
 ### Layout and PDF
 
-Open an issue in the calendar and select **Open layout and PDF**. Confirm the order and mark materials ready to make an advertisement available. Select a page,
+Open an issue in the calendar and select **Open layout and PDF**. Confirm an order to reserve space. Mark materials ready before using its attachments. Select a page,
 add text, a rectangle, a line or an advertisement. Drag objects on the page or
 enter their coordinates in millimetres. Select an image attachment for an ad
 when needed. PDF attachments cannot be embedded directly.
@@ -84,6 +84,8 @@ PDF generation requires a local Chromium executable. Configure
 PRESSDESK_CHROMIUM_PATH if automatic detection fails. Output is RGB and
 requires independent prepress validation for PDF/X or CMYK workflows.
 
+![Layout editor and object properties](images/layout.png)
+
 ### Import a PDF page
 
 In **Layout and PDF**, select the destination page, choose **Import PDF** and
@@ -93,12 +95,36 @@ Check line breaks and font sizes. Select a text or image object to link it to
 an available booking. This uses the booked dimensions. For a scan or complex
 artwork, import the page as a single image. The importer does not perform OCR.
 
+### Reservations and recovery
+
+Open **Reserve space**, select a confirmed ad and choose a page with enough room. Adjust the frame and save a version to share it. Amber frames await materials and block final export. Remove the frame and save to release the space without cancelling the order.
+
+To move an existing booking, select the ad in **Reserve space**, choose another available page and save. This preserves the frame contents. Recheck previously proofed placements after a move.
+
+Cancelling a placement or order releases its frames in a new layout version. Reload any older open copy. Restoring an older version skips cancelled placements.
+
+The editor saves a private server draft after a pause. Wait for the saved indicator. On reopening, recover or discard that draft. Select **Save version** to share your edits. In **Version history**, choose by author and date, load a version and review its placements. Saving creates a new version.
+
+If saving reports a conflict, keep the current tab open. Check the latest shared version in a second tab before deciding which changes to keep. Reapply any missing edits to the latest version. There is no automatic merge. A saved version cannot contain an ad that overlaps another object or differs from its booked size.
+
+### Dashboard and notifications
+
+Choose a publication and month to see active issues, sales and unread notifications. Notifications include stage deadlines within 48 hours, overdue work, missing materials and outstanding order balances. Read markers are local to the current account and browser. Each balance covers the entire order. Avoid adding balances across months.
+
+### Issue profitability
+
+If booked sales are 5,250.50 and costs are 100.25 in the same currency, the result is 5,150.25. A customer payment reduces the outstanding order balance without adding revenue a second time. Viewing costs requires access to production, orders and payments. Editing them requires payment management rights as well.
+
+On the dashboard or in reports, select **Issue costs** to record or replace the total expenses for an issue. Enter zero explicitly if there are no costs. The result is booked ad sales less these costs. Payments are tracked separately. The total stays blank until all included issues have costs. The CSV export respects report filters.
+
 ### Monthly reports
 
 Choose a publication and month in **Reports**. The scheduled date determines
 which issues appear. Select a timing category to filter the results. Users with
 sales access can review paid and free placements and sales by employee.
 Download CSV to work with the filtered figures.
+
+![Monthly production and sales](images/reports.png)
 
 ### A lost response
 

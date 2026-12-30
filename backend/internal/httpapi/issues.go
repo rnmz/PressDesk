@@ -25,6 +25,7 @@ func (a API) issues(r chi.Router) {
 		v := r.URL.Query()
 		return s.MonthReport(r.Context(), q, v.Get("publicationId"), v.Get("month"))
 	}))
+	r.Put(base+"/{id}/cost", command(a, s.SaveCost))
 	r.Get(rules, a.handle(func(w http.ResponseWriter, r *http.Request, q admin.Request) (any, error) {
 		return s.Schedule(r.Context(), q, chi.URLParam(r, "id"))
 	}))

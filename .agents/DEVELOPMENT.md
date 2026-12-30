@@ -134,3 +134,7 @@ The suite runs against the English UI by default; set
 `PRESSDESK_TEST_LOCALE=ru` to run the Russian variant. Set
 `PRESSDESK_CHROMIUM_PATH` on the server and test runner to include the real
 Chromium PDF branch.
+
+## v2 beta verification
+
+Migration 016 adds issue expenses and per-user layout recovery. Use an isolated database for upgrade checks. Run the browser workflow against a fresh installation for each locale. Set `PRESSDESK_UI_CAPTURE` to an absolute output directory to capture the dashboard, alerts, booking map and reports at 1366 and 390 pixels. Review captures for test data before copying selected PNGs into the user guides.

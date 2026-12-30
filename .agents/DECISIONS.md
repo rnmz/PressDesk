@@ -244,3 +244,11 @@ the original order materials. Layout JSON is limited to 32 MiB.
 ## ADR-038 — Repository documentation
 
 Keep the project overview in the root README. Reserve docs/en and docs/ru for user guides, operating instructions and screenshots. Keep specifications, audits, development notes, project rules and planning documents in .agents. Use repository-relative links.
+
+## ADR-039 — Production workspace
+
+Use issue dates and publication time zones for monthly dashboards. Expenses are versioned totals in minor units per issue and currency. Show booked sales separately from payments. Treat confirmed pending materials as reservations, never as proofed placements. Keep private recovery drafts outside shared layout versions. Restoring a version goes through normal layout validation and approval.
+
+## ADR-040 — Reservation lifecycle
+
+Cancel a placement and release its frame in the same transaction. Append an immutable layout version per affected issue and preserve unrelated frames and resolved assets. Reject stale and overlapping ad bookings. A private draft is consumed only when its revision matches the editor's copy.

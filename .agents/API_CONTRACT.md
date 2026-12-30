@@ -258,3 +258,11 @@ The following conflicts use HTTP 409. See api/main.tsp for the error union.
 A revision can move an exported issue back to proofing. Consumers must reload appearance versions after editing a layout. Appearance history records any automatic rollback.
 
 POST /orders accepts an optional UUID requestId. Reuse it for retries of the same form by the same actor. A repeated request returns the initial draft and inputAdIds if the order is unchanged. Changed input, actor or order version returns HTTP 409 ORDER_REQUEST_CHANGED. Omit the field for PUT. Clients that omit it on creation do not receive replay protection.
+
+## Production workspace
+
+GET reports/month returns issue deadlines, pending material counts and, for readers with both sales and payment access, issue costs and outstanding whole-order balances. PUT issues/{id}/cost requires production and order visibility, payments.manage, minor units and the current cost version. A missing cost differs from zero.
+
+Issue managers can GET issues/{id}/layout/history and its /{version} snapshot. GET and PUT issues/{id}/layout/draft address the signed-in user's draft. Writes check base layout and draft revision. Omit the document to discard. Drafts never authorize production export. Pending confirmed bookings block approval until materials are ready.
+
+Layout saves can specify draftRevision. A mismatch rejects the transaction. Omitting it leaves private drafts intact. Cancellation releases frames in a new shared version within the order transaction.

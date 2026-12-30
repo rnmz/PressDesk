@@ -457,9 +457,13 @@ function availableNext(issue: Issue) {
                 <RouterLink
                   class="action-link"
                   v-if="
-                    can('issues.manage') ||
-                    can('publications.read') ||
-                    can('publications.manage')
+                    !['cancelled', 'moved'].includes(issue.status) &&
+                    !['draft', 'awaiting_confirmation', 'cancelled'].includes(
+                      detail.order.status,
+                    ) &&
+                    (can('issues.manage') ||
+                      can('publications.read') ||
+                      can('publications.manage'))
                   "
                   :to="{
                     path: '/layout',

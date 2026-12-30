@@ -41,7 +41,7 @@ import Catalog from "./commerce/Catalog.vue";
 import DesignEditor from "./layouts/DesignEditor.vue";
 import { Palette } from "@lucide/vue";
 import Monthly from "./issues/Monthly.vue";
-import { ChartColumn } from "@lucide/vue";
+import { Bell, House, ChartColumn } from "@lucide/vue";
 import Payments from "./payments/Payments.vue";
 import Help from "./help/Help.vue";
 import { Wallet } from "@lucide/vue";
@@ -66,6 +66,10 @@ const catalog = computed(
   () => can("catalog.read") || can("blocks.manage") || can("tariffs.manage"),
 );
 const special = computed(() => {
+  if (planning.value && route.params.section === "dashboard")
+    return t("desk.home");
+  if (planning.value && route.params.section === "notifications")
+    return t("desk.inbox");
   if (route.params.section === "help") return t("workspace.help");
   if (route.params.section === "customers" && customers.value)
     return t("common.customers");
@@ -223,6 +227,21 @@ watch(
       void load();
       return;
     }
+    if (!id && planning.value) {
+      const token = sequence;
+      void api
+        .list("publications", "", "")
+        .then((result) => {
+          if (token === sequence)
+            void router.replace(
+              result.items.length ? "/dashboard" : "/publications",
+            );
+        })
+        .catch(() => {
+          if (token === sequence) void router.replace("/issues");
+        });
+      return;
+    }
     const fallback =
       s?.id ||
       (planning.value
@@ -279,6 +298,14 @@ async function logout() {
       <div class="brand"><Newspaper />PressDesk</div>
       <small>{{ t("workspace.workspace") }}</small>
       <nav>
+        <div class="nav-group" v-if="planning">
+          <RouterLink to="/dashboard" @click="menu = false"
+            ><House />{{ t("desk.home") }}</RouterLink
+          >
+          <RouterLink to="/notifications" @click="menu = false"
+            ><Bell />{{ t("desk.inbox") }}</RouterLink
+          >
+        </div>
         <div
           v-if="customers || ordersAccess || paymentsAccess"
           class="nav-group"
@@ -390,7 +417,9 @@ async function logout() {
       /><Planner v-else-if="showPlanner" /><Monthly
         v-else-if="
           planning &&
-          (route.params.section === 'reports' ||
+          (route.params.section === 'dashboard' ||
+            route.params.section === 'notifications' ||
+            route.params.section === 'reports' ||
             (route.params.section === 'layout' && !route.query.issue))
         "
         :key="String(route.params.section)"

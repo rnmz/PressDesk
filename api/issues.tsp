@@ -123,7 +123,13 @@ model IssueDetail {
   @body data: Transition,
 ): Issue | Failure;
 
+model IssueCost {currency:string; scale:int32; amount:string; version:int32;}
+@put @route("/issues/{id}/cost") op issueCost(...Write,@path id:string,@body data:IssueCost): IssueCost | Failure;
 model MonthlyIssue {
+  deadline: string | null;
+  pending: int32;
+  currency: string;
+  costs: IssueCost[];
   id: string;
   date: string;
   prefix: string;
@@ -144,7 +150,9 @@ model MonthlySale {
   free: int32;
   amount: string;
 }
+model OrderDebt {id:string;number:string;currency:string;scale:int32;amount:string;}
 model MonthlyReport {
+  debts: OrderDebt[];
   issues: MonthlyIssue[];
   sales: MonthlySale[];
 }

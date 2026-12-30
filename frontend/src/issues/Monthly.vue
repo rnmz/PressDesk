@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { can, message } from "../api";
+import Desk from "./Desk.vue";
+import { finance, price } from "./finance";
+import Finance from "./Finance.vue";
+import { can, message, type Schema } from "../api";
 import { t } from "../i18n";
 import { formatAmount } from "../payments/service";
 import {
@@ -18,6 +21,10 @@ import {
 } from "./service";
 const props = defineProps<{ reports: boolean }>();
 const route = useRoute();
+const overview = computed(() =>
+  ["dashboard", "notifications"].includes(String(route.params.section)),
+);
+const debts = ref<Schema["OrderDebt"][]>([]);
 const pubs = ref<Publication[]>([]),
   pub = ref(""),
   month = ref(""),
@@ -27,7 +34,9 @@ const pubs = ref<Publication[]>([]),
   busy = ref(true),
   error = ref("");
 const commercial = computed(
-  () => props.reports && (can("orders.read") || can("orders.manage")),
+  () =>
+    (props.reports || overview.value) &&
+    (can("orders.read") || can("orders.manage")),
 );
 onMounted(async () => {
   try {
@@ -63,21 +72,25 @@ function filterTiming(value: typeof periodFilter.value) {
   selected.value = "";
 }
 let seq = 0;
-async function load() {
+async function load(background = false) {
   const token = ++seq;
   error.value = "";
-  issues.value = [];
-  sales.value = [];
+  if (!background) {
+    issues.value = [];
+    sales.value = [];
+    debts.value = [];
+  }
   if (!pub.value || !month.value) {
     busy.value = false;
     return;
   }
-  busy.value = true;
+  busy.value = !background;
   try {
     const result = await reportMonth(pub.value, month.value);
     if (token === seq) {
       issues.value = result.issues;
       sales.value = result.sales;
+      debts.value = result.debts;
       if (!matching.value.some((i) => i.id === selected.value))
         selected.value = "";
     }
@@ -214,6 +227,28 @@ function download() {
         g.headers,
         ...g.rows,
       );
+  if (commercial.value && (can("payments.read") || can("payments.manage"))) {
+    data.push(
+      [],
+      [t("desk.money")],
+      [
+        t("reports.issue"),
+        t("reports.plan"),
+        t("reports.amount"),
+        t("desk.cost"),
+        t("desk.profit"),
+      ],
+    );
+    for (const r of finance(visible.value, subset.value)) {
+      data.push([
+        r.i.prefix + r.i.number,
+        dateLabel(r.i.date),
+        price(r.amount, r.scale, r.currency),
+        r.cost ? formatAmount(r.cost.amount, r.scale, r.currency) : "—",
+        r.profit === undefined ? "—" : price(r.profit, r.scale, r.currency),
+      ]);
+    }
+  }
   const csv = data
     .map((row) =>
       row
@@ -240,7 +275,17 @@ function download() {
 <template>
   <article class="commerce monthly">
     <div class="heading">
-      <h1>{{ reports ? t("reports.title") : t("common.layout_and_pdf") }}</h1>
+      <h1>
+        {{
+          overview
+            ? route.params.section === "dashboard"
+              ? t("desk.home")
+              : t("desk.inbox")
+            : reports
+              ? t("reports.title")
+              : t("common.layout_and_pdf")
+        }}
+      </h1>
       <button v-if="reports && rows.length" @click="download">
         {{ t("reports.csv") }}
       </button>
@@ -258,13 +303,26 @@ function download() {
         >{{ t("reports.month")
         }}<input :disabled="!pub" type="month" v-model="month" required
       /></label>
-      <button :disabled="busy || !month" @click="load">
+      <button :disabled="busy || !month" @click="load()">
         {{ t("reports.refresh") }}
       </button>
     </div>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-else-if="busy">{{ t("reports.loading") }}</p>
     <p v-else-if="!pub">{{ t("reports.none") }}</p>
+    <Desk
+      v-else-if="month && overview"
+      :key="pub + month"
+      :pub="pub"
+      :zone="pubs.find((p) => p.id === pub)?.timezone"
+      :month="month"
+      :issues="issues"
+      :sales="sales"
+      :commercial="!!commercial"
+      :debts="debts"
+      :inbox="route.params.section === 'notifications'"
+      @reload="load(true)"
+    />
     <template v-else-if="month">
       <template v-if="reports">
         <p>{{ t("reports.basis") }}</p>
@@ -319,6 +377,16 @@ function download() {
           </tbody>
         </table>
       </div>
+      <Finance
+        v-if="
+          commercial &&
+          (can('payments.read') || can('payments.manage')) &&
+          rows.length
+        "
+        :issues="visible"
+        :sales="subset"
+        @reload="load"
+      />
       <section v-if="commercial && rows.length">
         <div class="filters">
           <h2>{{ t("reports.sales") }}</h2>

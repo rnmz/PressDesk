@@ -11,8 +11,14 @@ import {
 import { computed, onUpdated, onMounted, onUnmounted, ref, watch } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from "vue-router";
 import { pageProof, call, can, message, type Schema } from "../api";
-import { t } from "../i18n";
-import { collision, freePosition, printArea, effectivePpi } from "./geometry";
+import { t, languageTag } from "../i18n";
+import {
+  overlaps as intersects,
+  collision,
+  freePosition,
+  printArea,
+  effectivePpi,
+} from "./geometry";
 import MasterLayer from "./MasterLayer.vue";
 import { designs, useFont, indexFor, type Design, type Block } from "./design";
 import { requestID } from "../payments/service";
@@ -158,8 +164,14 @@ async function load() {
     doc.value = clone(state.value.document);
     page.value = 0;
     selected.value = "";
+    if (editable.value) await getDraft();
     const target = String(route.query.appearance || "");
-    if (target && !locate(target)) notice.value = t("layout.notReady");
+    if (target && !locate(target)) {
+      if (editable.value && ad(target)) {
+        choice.value = target;
+        showBooking.value = true;
+      } else notice.value = t("layout.notReady");
+    }
     undo.value = [];
     redo.value = [];
   } catch (e) {
@@ -191,6 +203,14 @@ onBeforeRouteUpdate(
 defineExpose({ canLeave });
 function add(kind: Element["kind"], adId?: string, block?: Block) {
   if (!editable.value || !doc.value || !current.value) return;
+  if (adId && placed.value.has(adId)) {
+    locate(adId);
+    return;
+  }
+  if (current.value.elements.length >= 200) {
+    error.value = t("layout.full");
+    return;
+  }
   if (current.value.artwork) {
     error.value = t("design.unlock");
     return;
@@ -478,18 +498,36 @@ function clampInspector() {
   e.y = clamp(e.y, 0, d.height - e.height);
 }
 async function save() {
+  if (writing.value) return;
+  if (
+    doc.value?.pages.some((p) =>
+      p.elements.some(
+        (e) =>
+          e.kind === "ad" &&
+          p.elements.some((b) => b !== e && !b.backdrop && intersects(e, b)),
+      ),
+    )
+  ) {
+    error.value = t("desk.collision");
+    return;
+  }
   if (!fits(doc.value)) {
     error.value = t("pdf.size");
     return;
   }
   if (!state.value || !doc.value) return;
+  if (recovery.value?.document && !window.confirm(t("desk.delete"))) return;
   busy.value = true;
   error.value = "";
   notice.value = "";
   try {
     state.value = await call<State>(
       `issues/${issue}/layout`,
-      { version: state.value.version, document: doc.value },
+      {
+        version: state.value.version,
+        draftRevision: recovery.value?.revision,
+        document: doc.value,
+      },
       "PUT",
     );
     if (state.value.design)
@@ -497,6 +535,11 @@ async function save() {
     doc.value = clone(state.value.document);
     undo.value = [];
     redo.value = [];
+    clearTimeout(timer);
+    autoNote.value = "";
+    recovery.value = { base: state.value.version, revision: 0 };
+    await getDraft();
+    if (revisions.value.length) void revisionsList();
     notice.value = t("layout.layout_version_saved");
   } catch (e) {
     error.value = message(e);
@@ -545,6 +588,7 @@ async function exportPdf() {
   }
 }
 const problemText: Record<string, string> = {
+  MATERIAL_PENDING: t("desk.reserved"),
   NO_LAYOUT: t("layout.save_a_layout_first"),
   EMPTY_PAGE: t("layout.some_pages_are_empty"),
   AD_MISSING: t("layout.some_advertisements_are_not_placed"),
@@ -667,6 +711,192 @@ function copyAd(reset: boolean) {
     e.text = label(e);
     e.fontSize = 10;
   }
+}
+const recovery = ref<Schema["Recovery"]>(),
+  autoNote = ref(""),
+  revisions = ref<Schema["LayoutRevision"][]>([]);
+const layoutPath = "issues/" + issue + "/layout/";
+const writing = ref(false);
+let timer: number | undefined,
+  changed = false,
+  closed = false;
+async function getDraft() {
+  try {
+    recovery.value = await call<Schema["Recovery"]>(layoutPath + "draft");
+  } catch {
+    autoNote.value = t("desk.draftFail");
+  }
+}
+async function revisionsList() {
+  try {
+    revisions.value = await call<Schema["LayoutRevision"][]>(
+      layoutPath + "history",
+    );
+  } catch (e) {
+    error.value = message(e);
+  }
+}
+function schedule() {
+  if (
+    closed ||
+    !editable.value ||
+    !state.value ||
+    !recovery.value ||
+    recovery.value.document
+  )
+    return;
+  clearTimeout(timer);
+  changed = true;
+  if (dirty.value) autoNote.value = t("desk.waiting");
+  timer = window.setTimeout(() => void writeDraft(), 1500);
+}
+watch(doc, schedule, { deep: true });
+onUnmounted(() => {
+  closed = true;
+  clearTimeout(timer);
+});
+async function writeDraft(discard = false) {
+  if (!state.value || !recovery.value || writing.value || closed) return;
+  if (busy.value) {
+    schedule();
+    return;
+  }
+  const base = state.value.version;
+  const payload: Schema["Recovery"] = {
+    base,
+    revision: recovery.value.revision,
+    document: !discard && dirty.value ? doc.value : undefined,
+  };
+  if (!payload.document && !discard && !autoNote.value) return;
+  writing.value = true;
+  changed = false;
+  autoNote.value = t("desk.waiting");
+  try {
+    const saved = await call<Schema["Recovery"]>(
+      layoutPath + "draft",
+      payload,
+      "PUT",
+      30000,
+    );
+    if (state.value.version === base) {
+      recovery.value = saved;
+      if (discard && dirty.value) changed = true;
+      autoNote.value = changed
+        ? t("desk.waiting")
+        : payload.document
+          ? t("desk.draft")
+          : "";
+    }
+  } catch {
+    if (state.value.version === base) autoNote.value = t("desk.draftFail");
+  } finally {
+    writing.value = false;
+    if (changed) schedule();
+  }
+}
+async function recover(version?: number) {
+  if (!state.value || busy.value || !editable.value) return;
+  if (!window.confirm(t("desk.replace"))) return;
+  busy.value = true;
+  try {
+    const next = version
+      ? await call<Document>(layoutPath + "history/" + version)
+      : recovery.value?.document;
+    if (!next) return;
+    if (
+      next.pages.length !== state.value.document.pages.length ||
+      next.width !== state.value.document.width ||
+      next.height !== state.value.document.height
+    )
+      throw Error(t("layout.notReady"));
+    if (next.designVersion && !versions.value[next.designVersion])
+      versions.value[next.designVersion] = await designs.get(
+        state.value.publicationId,
+        next.designVersion,
+      );
+    checkpoint();
+    if (recovery.value && !version) {
+      delete recovery.value.document;
+      autoNote.value = t("desk.draft");
+    }
+    const restored = clone(next);
+    let dropped = 0;
+    for (const p of restored.pages) {
+      p.elements = p.elements.filter((e) => {
+        if (e.kind !== "ad") return true;
+        const a = ad(e.appearanceId);
+        if (!a || a.width !== e.width || a.height !== e.height) {
+          dropped++;
+          return false;
+        }
+        if (
+          e.attachmentId &&
+          !a.attachments.some((f) => f.id === e.attachmentId)
+        ) {
+          delete e.attachmentId;
+          delete e.cover;
+          dropped++;
+        }
+        return true;
+      });
+    }
+    doc.value = restored;
+    if (dropped) notice.value = t("desk.removed") + " " + dropped;
+    jump(1);
+    error.value = "";
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : message(e);
+  } finally {
+    busy.value = false;
+  }
+}
+function discardDraft() {
+  if (window.confirm(t("desk.delete"))) void writeDraft(true);
+}
+const showBooking = ref(false);
+const choice = ref("");
+const booking = computed(() => ad(choice.value));
+function room(p: Document["pages"][number]) {
+  const a = booking.value;
+  return !!(
+    a &&
+    doc.value &&
+    !p.artwork &&
+    placed.value.get(a.id)?.index !== p.number - 1 &&
+    p.elements.length < 200 &&
+    freePosition(
+      doc.value,
+      p.elements.filter((e) => !e.backdrop),
+      a.width,
+      a.height,
+    )
+  );
+}
+function reserve(n: number) {
+  const a = booking.value,
+    p = doc.value?.pages[n - 1];
+  if (!a || !p || !room(p)) return;
+  const existing = placed.value.get(a.id);
+  if (existing) {
+    const source = doc.value!.pages[existing.index]!;
+    const frame = source.elements.find((e) => e.id === existing.id);
+    const spot = freePosition(
+      doc.value!,
+      p.elements.filter((e) => !e.backdrop),
+      a.width,
+      a.height,
+    );
+    if (!frame || !spot) return;
+    checkpoint();
+    source.elements = source.elements.filter((e) => e !== frame);
+    p.elements.push({ ...frame, ...spot });
+    jump(n);
+    selected.value = frame.id;
+  } else {
+    jump(n);
+    add("ad", a.id);
+  }
+  choice.value = "";
 }
 </script>
 <template>
@@ -818,11 +1048,109 @@ function copyAd(reset: boolean) {
           v-if="editable"
           class="primary"
           type="button"
-          :disabled="busy || !dirty"
+          :disabled="busy || writing || !dirty"
           @click="save"
         >
           {{ t("layout.save_version") }}
         </button>
+      </div>
+      <div v-if="editable" class="workbar">
+        <details
+          @toggle="
+            ($event.target as HTMLDetailsElement).open && revisionsList()
+          "
+        >
+          <summary>{{ t("desk.history") }} · {{ state.version }}</summary>
+          <div class="version-row" v-for="r in revisions" :key="r.version">
+            <span
+              >v{{ r.version }} · {{ r.author }} ·
+              {{ new Date(r.created).toLocaleString(languageTag()) }}</span
+            >
+            <button
+              :disabled="busy || r.version === state.version"
+              @click="recover(r.version)"
+            >
+              {{ t("desk.revert") }}
+            </button>
+          </div>
+        </details>
+        <details
+          v-if="state.ads.length"
+          :open="showBooking"
+          @toggle="showBooking = ($event.target as HTMLDetailsElement).open"
+          class="booking"
+        >
+          <summary>{{ t("desk.book") }} · {{ missing }}</summary>
+          <p>{{ t("desk.reserve") }}</p>
+          <label
+            >{{ t("layout.issue_advertisements") }}
+            <select v-model="choice">
+              <option value="">—</option>
+              <option v-for="a in state.ads" :value="a.id" :key="a.id">
+                {{ a.headline }} · {{ a.width }} × {{ a.height }}
+                {{ a.pending ? " · " + t("desk.reserved") : "" }}
+                {{
+                  placed.has(a.id)
+                    ? " · " +
+                      t("layout.page") +
+                      " " +
+                      (placed.get(a.id)!.index + 1)
+                    : ""
+                }}
+              </option>
+            </select></label
+          >
+          <p v-if="choice && placed.has(choice)">{{ t("desk.move") }}</p>
+          <div class="map">
+            <button
+              v-for="p in doc.pages"
+              :key="p.number"
+              :disabled="busy || (!!choice && !room(p))"
+              @click="choice ? reserve(p.number) : jump(p.number)"
+            >
+              <svg
+                :viewBox="'0 0 ' + doc.width + ' ' + doc.height"
+                :style="{ aspectRatio: doc.width + '/' + doc.height }"
+              >
+                <rect
+                  v-for="e in p.elements.filter((e) => !e.backdrop)"
+                  :key="e.id"
+                  :x="e.x"
+                  :y="e.y"
+                  :width="e.width"
+                  :height="e.height"
+                  :fill="
+                    e.kind === 'ad'
+                      ? ad(e.appearanceId)?.pending
+                        ? '#d28939'
+                        : '#106a59'
+                      : '#bdcaca'
+                  "
+                />
+              </svg>
+              {{ p.number }}
+              {{
+                choice
+                  ? placed.get(choice)?.index === p.number - 1
+                    ? t("desk.here")
+                    : room(p)
+                      ? t("desk.free")
+                      : t("desk.taken")
+                  : ""
+              }}
+            </button>
+          </div>
+        </details>
+        <span v-if="autoNote">{{ autoNote }}</span>
+        <div v-if="recovery?.document">
+          <p v-if="recovery.base !== state.version">{{ t("desk.stale") }}</p>
+          <button :disabled="busy" @click="recover()">
+            {{ t("desk.restore") }}
+          </button>
+          <button :disabled="busy" @click="discardDraft">
+            {{ t("desk.remove") }}
+          </button>
+        </div>
       </div>
       <p role="alert" v-if="failed">{{ t("design.invalid") }}</p>
       <div class="print-tools" v-if="state.latestDesign" :inert="busy">
@@ -967,7 +1295,8 @@ function copyAd(reset: boolean) {
             :disabled="!editable && !placed.has(a.id)"
             @click="locate(a.id) || add('ad', a.id)"
           >
-            {{ a.headline }} · {{ a.width }} × {{ a.height }}
+            {{ a.pending ? t("desk.reserved") + " · " : "" }}{{ a.headline }} ·
+            {{ a.width }} × {{ a.height }}
             {{ t("common.mm") }}
             {{
               placed.has(a.id)
@@ -1029,7 +1358,13 @@ function copyAd(reset: boolean) {
                 v-for="e in current.elements"
                 :key="e.id"
                 class="canvas-element"
-                :class="[e.kind, { selected: selected === e.id }]"
+                :class="[
+                  e.kind,
+                  {
+                    selected: selected === e.id,
+                    pending: ad(e.appearanceId)?.pending,
+                  },
+                ]"
                 :style="style(e)"
                 @pointerdown.stop="start($event, e)"
               >
@@ -1379,6 +1714,51 @@ function copyAd(reset: boolean) {
   </article>
 </template>
 <style scoped>
+.workbar {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.workbar details[open] {
+  flex: 1 1 100%;
+  min-width: 0;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  max-height: 420px;
+  overflow: auto;
+}
+.version-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  padding: 8px;
+}
+.map {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.map button {
+  flex-direction: column;
+  font-size: 12px;
+}
+.map svg {
+  width: 72px;
+  height: auto;
+  background: white;
+  border: 1px solid var(--line);
+}
+
 .page-links {
   display: flex;
   align-items: center;
@@ -1538,6 +1918,10 @@ function copyAd(reset: boolean) {
   font-family: Arial, "DejaVu Sans", sans-serif;
   cursor: move;
   user-select: none;
+}
+.canvas-element.pending {
+  background: #fff3dc;
+  outline: 2px dashed #b97a25;
 }
 .canvas-element.rectangle {
   border: 1px solid currentColor;

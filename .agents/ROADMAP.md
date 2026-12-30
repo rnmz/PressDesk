@@ -167,3 +167,6 @@ The following items are intentionally deferred. They are not required for v1 acc
 - [x] Editable PDF page import, raster layers, ad linking and local copy edits.
 
 - [x] Organize documentation by language and publish a screenshot-based project overview.
+
+- [x] Monthly dashboard, notification inbox, order balances, issue costs and CSV results, page reservations, private recovery drafts and shared version history.
+- [x] Atomic frame release on cancellation, cross-page moves, ad collision checks and draft revision protection.

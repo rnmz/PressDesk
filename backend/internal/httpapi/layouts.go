@@ -52,6 +52,16 @@ func (a API) layouts(r chi.Router) {
 	r.Get(base+"/layout", a.handle(func(w http.ResponseWriter, r *http.Request, q admin.Request) (any, error) {
 		return s.Read(r.Context(), q, chi.URLParam(r, "id"))
 	}))
+	r.Put(base+"/layout/draft", command(a, s.Autosave))
+	for _, path := range []string{"/layout/draft", "/layout/history", "/layout/history/{version}"} {
+		r.Get(base+path, a.handle(func(w http.ResponseWriter, r *http.Request, q admin.Request) (any, error) {
+			version := chi.URLParam(r, "version")
+			if path == "/layout/draft" {
+				version = "draft"
+			}
+			return s.History(r.Context(), q, chi.URLParam(r, "id"), version)
+		}))
+	}
 	r.Put(base+"/layout", command(a, s.Save))
 	r.Post(base+"/layout/proof", a.handle(func(w http.ResponseWriter, r *http.Request, q admin.Request) (any, error) {
 		in, err := body[layouts.ProofInput](r)

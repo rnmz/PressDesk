@@ -99,6 +99,18 @@ func (s Service) Save(ctx context.Context, q admin.Request, id string, in SaveIn
 		if _, err = tx.ExecContext(ctx, "INSERT INTO pressdesk.layouts(issue_id,version,document,resolved,actor) VALUES($1,$2,$3,$4,$5)", id, in.Version+1, doc, raw, actor); err != nil {
 			return err
 		}
+		if in.DraftRevision != nil {
+			var rev int
+			if err = tx.QueryRowContext(ctx, "SELECT coalesce((SELECT revision FROM pressdesk.layout_drafts WHERE issue_id=$1 AND actor=$2),0)", id, actor).Scan(&rev); err != nil {
+				return err
+			}
+			if rev != *in.DraftRevision {
+				return admin.Conflict
+			}
+			if _, err = tx.ExecContext(ctx, "DELETE FROM pressdesk.layout_drafts WHERE issue_id=$1 AND actor=$2", id, actor); err != nil {
+				return err
+			}
+		}
 		if status == "approved_for_print" || status == "exported" {
 			if _, err = tx.ExecContext(ctx, "UPDATE pressdesk.issues SET status='proofing',version=version+1 WHERE id=$1", id); err != nil {
 				return err

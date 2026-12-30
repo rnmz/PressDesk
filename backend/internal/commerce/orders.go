@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"golang.org/x/text/currency"
 	"pressdesk/internal/admin"
+	"pressdesk/internal/layouts"
 	"pressdesk/internal/media"
 	"slices"
 	"strconv"
@@ -286,6 +287,9 @@ func (s Orders) Transition(ctx context.Context, q admin.Request, id string, in O
 					return e
 				}
 			}
+			if err = layouts.ReleaseCancelled(ctx, tx, q, actor, id, ""); err != nil {
+				return err
+			}
 		}
 		if _, err = tx.ExecContext(ctx, "INSERT INTO pressdesk.order_status_history(order_id,actor,previous,next,reason) VALUES($1,$2,$3,$4,$5)", id, actor, current, in.Status, strings.TrimSpace(in.Reason)); err != nil {
 			return err
@@ -488,6 +492,11 @@ func (s Orders) Appearance(ctx context.Context, q admin.Request, orderID, appear
 		}
 		if _, err = tx.ExecContext(ctx, "INSERT INTO pressdesk.ad_issue_history(appearance_id,actor,previous,next,reason) VALUES($1,$2,$3,$4,$5)", appearanceID, actor, current, in.Status, strings.TrimSpace(in.Reason)); err != nil {
 			return err
+		}
+		if in.Status == "cancelled" {
+			if err = layouts.ReleaseCancelled(ctx, tx, q, actor, orderID, appearanceID); err != nil {
+				return err
+			}
 		}
 		out, err = jsonRow(ctx, tx, "SELECT jsonb_build_object('id',ai.id,'status',ai.status,'version',ai.version,'reason',coalesce((SELECT reason FROM pressdesk.ad_issue_history WHERE appearance_id=ai.id ORDER BY created DESC,id DESC LIMIT 1),''),'history',(SELECT coalesce(jsonb_agg(jsonb_build_object('previous',h.previous,'next',h.next,'reason',h.reason,'actor',u.name,'created',h.created) ORDER BY h.created,h.id),'[]') FROM pressdesk.ad_issue_history h JOIN pressdesk.users u ON u.id=h.actor WHERE h.appearance_id=ai.id)) FROM pressdesk.ad_issues ai WHERE ai.id=$1", appearanceID)
 		if err != nil {

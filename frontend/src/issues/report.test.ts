@@ -36,3 +36,30 @@ it("keeps currencies separate and exact beyond safe integer range", () => {
   expect(result.free).toBe(1);
   expect(result.sums.map((s) => s.amount)).toEqual([9007199254740995n, 12n]);
 });
+
+import { finance, price } from "./finance";
+import type { MonthlyIssue } from "./service";
+it("keeps missing costs distinct from zero and excludes cancelled editions", () => {
+  const i: MonthlyIssue = {
+    id: "a",
+    prefix: "",
+    number: 1,
+    date: "2026-03-10",
+    today: "2026-03-10",
+    released: null,
+    deadline: null,
+    pending: 0,
+    status: "planned",
+    pages: 4,
+    currency: "USD",
+    costs: [],
+  };
+  const cost = { currency: "USD", scale: 2, version: 1, amount: "1" };
+  expect(finance([i], [])[0]?.profit).toBeUndefined();
+  expect(finance([{ ...i, status: "cancelled" }], [])).toHaveLength(0);
+  expect(finance([{ ...i, costs: [cost] }], [])[0]?.profit).toBe(-1n);
+  expect(price(-1n, 2, "USD")).toBe("−0.01 USD");
+  expect(
+    finance([{ ...i, costs: [{ ...cost, amount: "0" }] }], [])[0]?.profit,
+  ).toBe(0n);
+});
