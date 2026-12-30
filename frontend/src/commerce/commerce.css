@@ -53,9 +53,6 @@
   gap: 14px;
   align-items: flex-end;
   margin-top: 22px;
-  padding: 16px 20px;
-  background: #e8f1ed;
-  border-radius: 11px;
 }
 .catalog-context label {
   margin: 0;
@@ -83,7 +80,7 @@
   padding: 21px;
   align-items: stretch;
   text-align: left;
-  border-radius: 13px;
+  border-radius: var(--card-radius);
   gap: 20px;
   overflow-wrap: anywhere;
 }

@@ -84,6 +84,7 @@ async function save() {
     @save="save"
   >
     <RouterLink
+      class="action-link"
       v-if="id && (can('payments.read') || can('payments.manage'))"
       :to="{ path: '/payments', query: { customerId: id } }"
       >{{ t("common.payments") }}</RouterLink

@@ -1,6 +1,6 @@
 .planner {
   max-width: 1550px;
-  margin-top: 30px;
+  margin-top: 32px;
   padding: 0 4%;
 }
 .commands,
@@ -37,7 +37,7 @@
   flex: 1;
   background: white;
   border: 1px solid var(--line);
-  border-radius: 11px;
+  border-radius: var(--card-radius);
   padding: 14px 18px;
   display: flex;
   align-items: center;
@@ -50,7 +50,7 @@
   justify-content: flex-start;
   white-space: nowrap;
   gap: 14px;
-  background: #edf5f1;
+  background: var(--soft);
 }
 .metrics > button:hover {
   background: #deede8;
@@ -68,7 +68,7 @@
 }
 .late,
 .danger {
-  color: #ad4227;
+  color: var(--danger);
 }
 .planner .tools {
   margin: 22px 0 14px;

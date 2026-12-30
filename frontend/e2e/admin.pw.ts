@@ -16,6 +16,19 @@ test("setup, publication, role, employee, audit and restricted session", async (
     page.getByRole("button", { name, exact: true }).click();
   const field = (name: string) => page.getByLabel(name, { exact: true });
   const nav = (name: string) => page.getByRole("link", { name }).click();
+  const review = async (name: string, target = page) => {
+    const dir = process.env.PRESSDESK_UI_CAPTURE;
+    if (!dir) return;
+    const initial = target.viewportSize()!;
+    for (const width of [1366, 390]) {
+      await target.setViewportSize({ width, height: 820 });
+      await target.evaluate(() => document.fonts.ready.then(() => undefined));
+      await target.screenshot({path: dir + "/" + name + width + ".png", animations:"disabled"});
+      const extra = await target.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      expect.soft(extra, name + " at " + width).toBeLessThanOrEqual(1);
+    }
+    await target.setViewportSize(initial);
+  };
   const save = async () => {
     await click(t("Сохранить", "Save"));
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -130,6 +143,28 @@ test("setup, publication, role, employee, audit and restricted session", async (
   await field(t("Статус", "Status")).selectOption("active");
   await expect(page.getByText("Вестник города")).toBeVisible();
   await click(t("Обновить", "Refresh"));
+  await nav(t("Дизайн и шаблоны","Design and templates"));
+  const designForm=page.locator("#design-form");
+  await designForm.locator("input").first().waitFor();
+  await review("templates");
+  await field(t("Верхний колонтитул","Header")).fill("Вестник · {issue} · {date}");
+  if(process.env.PRESSDESK_TEST_FONT){
+   await designForm.locator('input[accept*="ttf"]').setInputFiles(process.env.PRESSDESK_TEST_FONT)
+   await expect(page.getByText(/Go-Regular.ttf/)).toBeVisible()
+  }
+  if(process.env.PRESSDESK_TEST_BG){
+   await click(t("Последняя","Back"))
+   await designForm.locator('input[accept*=".pdf"]').setInputFiles(process.env.PRESSDESK_TEST_BG)
+   await expect(page.locator(".design-preview img.under")).toBeVisible({timeout:20000})
+   await click(t("Обложка","Cover"))
+  }
+  await page.evaluate(()=>window.scrollTo(0,0))
+  const previewSize=await page.locator(".design-preview .design-trim").boundingBox()
+  expect(previewSize!.width).toBeGreaterThan(200)
+  expect(previewSize!.height/previewSize!.width).toBeCloseTo(420/297,2)
+  await page.screenshot({path:"test-results/design.png"})
+  await designForm.locator("button.primary").click()
+  await expect(page.getByRole("status").filter({hasText:t("Дизайн сохранён","Design saved")})).toBeVisible({timeout:15000})
   await nav(t("Выпуски", "Issues"));
   await click(t("Настроить расписание", "Configure schedule"));
   await page
@@ -196,7 +231,10 @@ test("setup, publication, role, employee, audit and restricted session", async (
   await expect
     .soft(layoutPage.locator(".layout-toolbar label"))
     .toContainText(t("Полоса", "Page"), { timeout: 800 });
+  await expect(layoutPage.locator(".running:not(.foot)")).toContainText("Вестник · №1 · 01.02.2091")
+  await expect(layoutPage.locator(".grid-guide i")).toHaveCount(3)
   await tool(t("Добавить рамку", "Add rectangle")).click();
+  await review("layout", layoutPage);
   await tool(t("Удалить объект", "Delete object")).click();
   await tool(t("Добавить линию", "Add line")).click();
   await tool(t("Отменить действие", "Undo")).click();
@@ -211,6 +249,12 @@ test("setup, publication, role, employee, audit and restricted session", async (
   await expect(layoutPage.locator(".layout-toolbar select")).toHaveValue("1");
   await tool(t("Предыдущая полоса", "Previous page")).click();
   await layoutPage.locator(".layout-toolbar select").selectOption("1");
+  if(process.env.PRESSDESK_TEST_BG){
+    await layoutPage.locator(".layout-toolbar select").selectOption("15")
+    await layoutPage.getByRole("checkbox",{name:t("Готовая полоса","Finished page")}).check()
+    await expect(layoutPage.locator(".running")).toHaveCount(0)
+    await expect(layoutPage.locator(".under")).toBeVisible()
+  }
   await layoutPage.locator(".layout-toolbar select").selectOption("0");
   await layoutPage
     .getByRole("button", { name: t("Добавить текст", "Add text") })
@@ -226,7 +270,16 @@ test("setup, publication, role, employee, audit and restricted session", async (
       t("Версия макета сохранена.", "Layout version saved."),
     ),
   ).toBeVisible();
+  const proof=layoutPage.waitForEvent("download");
+  await tool(t("Пробный PDF полосы · 1","Page proof PDF · 1")).click();
+  expect((await proof).suggestedFilename()).toContain("-v1-p1.pdf");
+  const designUrl=url+"/api/v1/publications/"+publications.items[0].id+"/design"
+  const firstVersion=await (await page.request.get(designUrl)).json()
+  firstVersion.masters[0].header="Новое оформление"
+  expect((await page.request.put(designUrl,{headers:{"X-PressDesk":"1"},data:firstVersion})).status()).toBe(200)
   await layoutPage.reload();
+  await expect(layoutPage.locator(".running:not(.foot)")).toContainText("Вестник · №1")
+  await expect(layoutPage.locator(".print-tools select").first()).toHaveValue("1")
   await expect(layoutPage.locator(".canvas-element")).toContainText(
     "Первая полоса",
   );
@@ -383,6 +436,7 @@ test("setup, publication, role, employee, audit and restricted session", async (
   await expect(page.locator(".block-bottom strong")).toBeVisible();
   await nav(t("Заказы", "Orders"));
   await click(t("Новый заказ", "New order"));
+  await review("order");
   await page
     .getByPlaceholder(t("Название, телефон или почта", "Name, phone or email"))
     .fill("Книжный дом");
@@ -411,6 +465,9 @@ test("setup, publication, role, employee, audit and restricted session", async (
     page.getByRole("checkbox", { name: t("01.02.2091", "01/02/2091") }),
   ).toBeChecked();
   await field(t("Заголовок", "Headline")).fill("Книги месяца");
+  page.once("dialog",async d=>{expect(d.type()).toBe("confirm");await d.dismiss()});
+  await page.keyboard.press("Escape");
+  await expect(field(t("Заголовок","Headline"))).toHaveValue("Книги месяца");
   await field(
     t("Прикрепить JPG, PNG, WebP или PDF", "Attach JPG, PNG, WebP or PDF"),
   ).setInputFiles({
@@ -562,6 +619,11 @@ test("setup, publication, role, employee, audit and restricted session", async (
   await expect(page.getByRole("dialog")).toContainText(
     t("Весь заказ", "Whole order"),
   );
+  await click(t("Уточнить назначение","Choose specific target"));
+  await field(t("Сумма","Amount")).fill("1");
+  await expect(page.getByRole("button",{name:t("Распределить сумму","Allocate amount")})).toBeDisabled();
+  await expect(page.locator(".picker-results button").first()).toBeVisible();
+  await click(t("Весь заказ","Whole order"));
   await field(t("Сумма", "Amount")).fill("1000");
   await expect(page.getByRole("alert")).toContainText(
     t(
@@ -641,6 +703,32 @@ test("setup, publication, role, employee, audit and restricted session", async (
       .filter({ hasText: t("Подготовлено", "Prepared") }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
+  await nav(t("Вёрстка и PDF", "Layout and PDF"));
+  await field(t("Месяц","Month")).fill("2091-02");
+  const layouts=page.locator(".monthly tbody a");
+  await expect(layouts.nth(1)).toBeVisible();
+  await review("monthly");
+  await layouts.first().click();
+  await nav(t("Все выпуски","All issues"));
+  await expect(layouts.nth(1)).toBeVisible();
+  await nav(t("Отчёты","Reports"));
+  await field(t("Месяц","Month")).fill("2091-02");
+  await expect(page.getByRole("heading",{name:t("По сотрудникам","By salesperson")})).toBeVisible();
+  await review("report");
+  await page.locator(".monthly .stats button.late").click();
+  await expect(page.locator(".monthly tbody")).toHaveCount(0);
+  await page.locator(".monthly .stats button.total").click();
+  await page.locator(".monthly select").last().selectOption({index:1});
+  await expect(page.locator(".monthly table").first().locator("tbody tr")).toHaveCount(1);
+  await click(t("Обновить","Refresh"));
+  await expect(page.locator(".monthly table").first().locator("tbody tr")).toHaveCount(1);
+  const csv=page.waitForEvent("download");
+  await click(t("Скачать CSV","Download CSV"));
+  const downloaded=await csv;
+  expect(downloaded.suggestedFilename()).toContain("2091-02.csv");
+  const content=await (await import("node:fs/promises")).readFile(await downloaded.path(),"utf8");
+  expect(content).toContain(t("01.02.2091","01/02/2091"));
+  expect(content).not.toContain(t("03.02.2091","03/02/2091"));
   await nav(t("Платежи", "Payments"));
   if (!english) {
     await page
@@ -748,8 +836,55 @@ test("setup, publication, role, employee, audit and restricted session", async (
      await page.keyboard.press("Escape")
     }
     await transitionIssue(t("Начать вёрстку","Start layout"))
+    await page.goto(url+"/#/layout?issue="+issueList.items[0].id);
+    await click(t("Добавить текст","Add text"));
+    await click(t("Добавить рамку","Add rectangle"));
+    await expect(page.locator(".canvas-element")).toHaveCount(3);
+    await expect(page.locator(".page-links").filter({hasText:t("Пересечения на полосах","Pages with overlaps")})).toHaveCount(0);
+    await click(t("Отменить действие","Undo"));
+    await click(t("Отменить действие","Undo"));
+    await expect(page.locator(".canvas-element")).toHaveCount(1);
+    const sample=await page.context().newPage()
+    await sample.setContent('<style>@page{size:A4;margin:0}body{margin:20mm}</style><p>Тест PDF</p><canvas width="240" height="120"></canvas>')
+    await sample.evaluate(()=>{const ctx=document.querySelector("canvas")!.getContext("2d")!;ctx.fillStyle="green";ctx.fillRect(0,0,240,120)})
+    const buffer=await sample.pdf({preferCSSPageSize:true,printBackground:true})
+    await sample.close()
+    await page.locator(".layout-toolbar select").first().selectOption("2")
+    await click(t("Импорт PDF","Import PDF"))
+    await page.locator("dialog input[type=file]").setInputFiles({name:"layout.pdf",mimeType:"application/pdf",buffer})
+    await click(t("Разобрать страницу","Analyze page"))
+    await click(t("Заменить полосу","Replace page"))
+    await expect(page.locator(".canvas-element.image")).toHaveCount(1)
+    await page.locator(".layers button").filter({hasText:"Тест PDF"}).click()
+    await page.locator(".layout-tools textarea").fill("Новая строка")
+    await expect(page.locator(".layout-tools [role=alert]")).toBeVisible()
+    await page.locator(".geometry input").nth(2).fill("90")
+    await expect(page.locator(".layout-tools [role=alert]")).toHaveCount(0)
+    await page.locator(".bind-ad").selectOption({index:1})
+    await expect(page.locator(".canvas-element.ad")).toHaveCount(1)
+    await click(t("Отменить действие","Undo"))
+    await expect(page.locator(".canvas-element.text")).toHaveText("Новая строка")
+    await click(t("Сохранить версию","Save version"))
+    await expect(page.getByText(t("Версия макета сохранена.","Layout version saved."))).toBeVisible()
+    await page.reload()
+    await page.locator(".layout-toolbar select").first().selectOption("2")
+    await expect(page.locator(".canvas-element.text")).toHaveText("Новая строка")
+    await page.locator(".layers button").filter({hasText:"Новая строка"}).click()
+    await expect(page.locator(".geometry input").nth(2)).toHaveValue("90")
+    const importedProof=page.waitForEvent("download",{timeout:15000})
+    await click(t("Пробный PDF полосы · 3","Page proof PDF · 3"))
+    const printed=await importedProof
+    expect(await printed.failure()).toBeNull()
+    if(process.env.PRESSDESK_IMPORT_PROOF) await printed.saveAs(process.env.PRESSDESK_IMPORT_PROOF)
+    await nav(t("Заказы выпуска","Issue orders"));
+    await expect(page.locator("button.line").filter({hasText:order.number})).toBeVisible();
+    await field(t("Коммерческий статус","Commercial status")).selectOption("draft");
+    await expect(page.locator("button.line").filter({hasText:order.number})).toHaveCount(0);
+    await page.goto(url+"/#/orders");
+    await page.reload();
     const state = await (await request.get(api + issue + "/layout")).json();
     for (const [index, p] of state.document.pages.entries()) {
+      if (p.artwork){expect(p.number).toBe(16);continue}
       const ad = state.ads[index];
       const base = { id: randomUUID(), x: 15, y: 15 };
       p.elements = [
@@ -808,7 +943,7 @@ test("setup, publication, role, employee, audit and restricted session", async (
     await transitionIssue(t("Подтвердить выход выпуска","Confirm issue publication"))
     for(const o of [order,free]){
       await transitionOrder(o.number,t("Подтвердить публикацию","Confirm publication"))
-      await transitionOrder(o.number,t("Начать работу","Start work"))
+
       await transitionOrder(o.number,t("Завершить заказ","Complete order"))
     }
     await transitionIssue(t("Архивировать выпуск","Archive issue"))

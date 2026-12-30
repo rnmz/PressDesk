@@ -26,14 +26,20 @@ type printElement struct {
 	Content string
 	Image   template.URL
 }
-type printPage struct{ Elements []printElement }
+type printPage struct {
+	Elements       []printElement
+	Master         int
+	Header, Footer string
+	Logo, Styled   bool
+}
 type printDocument struct {
 	Width, Height int
 	Pages         []printPage
+	DesignCSS     template.CSS
 }
 
 var printTemplate = template.Must(template.New("print").Parse(`<!doctype html>
-<html><head><meta charset="utf-8"><style>
+<html><head><title>PressDesk</title><meta charset="utf-8"><style>
 @page { size: {{.Width}}mm {{.Height}}mm; margin: 0 }
 * { box-sizing: border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact }
 html,body { margin:0; padding:0; background:white }
@@ -45,16 +51,29 @@ html,body { margin:0; padding:0; background:white }
 .rectangle { border:0.3mm solid black }
 .line { background:black }
 </style></head><body>
-{{range .Pages}}<section class="page">{{range .Elements}}
-<div class="element {{.Kind}}" style="left:{{.X}}mm;top:{{.Y}}mm;width:{{.Width}}mm;height:{{.Height}}mm">
-{{if or (eq .Kind "text") (eq .Kind "ad")}}<div class="content" style="font-size:{{if .FontSize}}{{.FontSize}}{{else}}10{{end}}pt">{{if .Image}}<img src="{{.Image}}" alt="">{{else}}{{.Content}}{{end}}</div>{{end}}
+{{if .DesignCSS}}<style>{{.DesignCSS}}</style>{{end}}
+{{range .Pages}}<section class="page">{{if .Styled}}<div class="paper paper{{.Master}}"></div>
+<div class="running head">{{if .Logo}}<i></i>{{end}}<span>{{.Header}}</span></div>
+<div class="running foot"><span>{{.Footer}}</span></div>{{end}}{{range .Elements}}
+<div class="element {{.Kind}}{{if .Accent}} accent{{end}}" style="left:{{.X}}mm;top:{{.Y}}mm;width:{{.Width}}mm;height:{{.Height}}mm">
+{{if or (eq .Kind "image") (eq .Kind "text") (eq .Kind "ad")}}<div class="content" style="font-size:{{if .FontSize}}{{.FontSize}}{{else}}10{{end}}pt;{{if .Bold}}font-weight:bold;{{end}}{{if .Align}}text-align:{{.Align}};{{end}}">{{if .Image}}<img {{if .Cover}}style="object-fit:cover"{{end}} src="{{.Image}}" alt="">{{else}}{{.Content}}{{end}}</div>{{end}}
 </div>{{end}}</section>{{end}}
 <script>
 window.addEventListener("load", async () => {
   try {
+    await Promise.all(Array.from(document.fonts, font=>font.load()));
     await document.fonts.ready;
-    await Promise.all(Array.from(document.images, image => image.decode()));
-    const overflow = Array.from(document.querySelectorAll(".content")).some(el =>
+    // --dump-dom can finish while decode() is pending. Force a synchronous
+    // raster read after load so broken images still fail preflight.
+    const probe = document.createElement("canvas");
+    probe.width = probe.height = 1;
+    const ctx = probe.getContext("2d", {willReadFrequently:true});
+    for (const image of document.images) {
+      if (!image.complete || !image.naturalWidth) throw Error("Image failed");
+      ctx.drawImage(image, 0, 0, 1, 1);
+      ctx.getImageData(0, 0, 1, 1);
+    }
+    const overflow = Array.from(document.querySelectorAll(".content, .running span")).some(el =>
       el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
     document.body.dataset.renderStatus = overflow ? "overflow" : "ready";
   } catch (_) { document.body.dataset.renderStatus = "error"; }
@@ -65,18 +84,51 @@ func RenderHTML(d Document, manifest map[string]resolved, store media.Store) ([]
 	if err := validate(d); err != nil {
 		return nil, err
 	}
-	out := printDocument{Width: d.Width, Height: d.Height}
+	out := printDocument{Width: d.Width + 2*d.Bleed, Height: d.Height + 2*d.Bleed}
+	if d.Design != nil {
+		if !d.Design.valid() {
+			return nil, NotReady
+		}
+		out.DesignCSS = designCSS(d)
+	}
 	var total int64
 	for _, p := range d.Pages {
 		page := printPage{}
+		if d.Design != nil {
+			actual := p
+			count := len(d.Pages)
+			if d.ProofPage > 0 {
+				actual.Number = d.ProofPage
+				count = d.TotalPages
+			}
+			index := masterIndex(actual, count)
+			if index >= 0 {
+				m := d.Design.Masters[index]
+				page.Styled = true
+				page.Master = index
+				if !p.Artwork {
+					page.Logo = m.Logo && d.Design.Logo != ""
+					page.Header = expand(m.Header, d, actual.Number, count)
+					page.Footer = expand(m.Footer, d, actual.Number, count)
+				}
+			}
+		}
 		for _, e := range p.Elements {
-			item := printElement{Element: e, Content: e.Text}
+			item := printElement{Element: printFrame(d, e), Content: e.Text}
+			if e.Picture != "" {
+				if !validPicture(e.Picture) {
+					return nil, NotReady
+				}
+				item.Image = template.URL(e.Picture)
+			}
 			if e.Kind == "ad" {
 				r, ok := manifest[e.ID]
 				if !ok {
 					return nil, NotReady
 				}
-				item.Content = r.Text
+				if e.Text == "" {
+					item.Content = r.Text
+				}
 				if r.Key != "" {
 					if r.MIME != "image/jpeg" && r.MIME != "image/png" && r.MIME != "image/webp" {
 						return nil, NotReady
@@ -173,7 +225,7 @@ func (w *prefixWriter) Write(p []byte) (int, error) {
 	return n, nil
 }
 
-func (c Chromium) Render(parent context.Context, html []byte) ([]byte, string, error) {
+func (c Chromium) Render(parent context.Context, html []byte, d Document) ([]byte, string, error) {
 	exe := c.executable()
 	if exe == "" {
 		return nil, "", RendererUnavailable
@@ -213,6 +265,9 @@ func (c Chromium) Render(parent context.Context, html []byte) ([]byte, string, e
 		return nil, "", RendererUnavailable
 	}
 	if !renderReady(prefix.Bytes()) {
+		if !bytes.Contains(prefix.Bytes(), []byte("data-render-status=")) {
+			return nil, "", RendererUnavailable
+		}
 		return nil, "", NotReady
 	}
 	print := exec.CommandContext(ctx, exe, append(append([]string{}, args...), "--no-pdf-header-footer", "--print-to-pdf="+target, uri)...)
@@ -230,5 +285,35 @@ func (c Chromium) Render(parent context.Context, html []byte) ([]byte, string, e
 	if err != nil || int64(len(pdf)) > media.MaxPDFBytes || len(pdf) < 5 || !bytes.HasPrefix(pdf, []byte("%PDF-")) {
 		return nil, "", RendererUnavailable
 	}
-	return pdf, fmt.Sprintf("chromium-cli/1 (%s)", filepath.Base(exe)), nil
+	pdf, err = printBoxes(pdf, d)
+	if err != nil {
+		return nil, "", RendererUnavailable
+	}
+	return pdf, fmt.Sprintf("chromium-cli/2 (%s)", filepath.Base(exe)), nil
+}
+
+// Only validated hex colours, base64 assets and integer dimensions enter CSS.
+// Place assets once after the body tag so the readiness marker stays in the prefix.
+func designCSS(d Document) template.CSS {
+	x := d.Design
+	var css strings.Builder
+	if x.Font != "" {
+		fmt.Fprintf(&css, "@font-face{font-family:PressCustom;src:url(data:font/ttf;base64,%s)}.content,.running{font-family:PressCustom,Arial,sans-serif}", x.Font)
+	}
+	band := max(6, d.Margin-2)
+	fmt.Fprintf(&css, `.element{color:%s}.accent,.running{color:%s}.rectangle{border-color:currentColor}.line{background:currentColor}
+ .paper{position:absolute;inset:0;background-size:100%% 100%%}
+ .running{display:flex;align-items:center;position:absolute;left:%dmm;right:%dmm;height:%dmm;font-size:9pt;line-height:1.15;font-family:PressCustom,Arial,"DejaVu Sans",sans-serif}
+ .running span{white-space:nowrap;overflow:hidden;flex:1}
+ .head{top:%dmm}.foot{bottom:%dmm;text-align:right}
+ .running i{display:block;width:24%%;height:100%%;margin-right:2%%;background:left center/contain no-repeat}`, x.Ink, x.Accent, d.Bleed+d.Margin, d.Bleed+d.Margin, band, d.Bleed+1, d.Bleed+1)
+	if x.Logo != "" {
+		fmt.Fprintf(&css, ".running i{background-image:url(%s)}", x.Logo)
+	}
+	for i, m := range x.Masters {
+		if m.Background != "" {
+			fmt.Fprintf(&css, ".paper%d{background-image:url(%s)}", i, m.Background)
+		}
+	}
+	return template.CSS(css.String())
 }

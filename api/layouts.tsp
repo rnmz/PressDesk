@@ -1,23 +1,68 @@
 using TypeSpec.Http;
 namespace PressDesk;
 
+model PageMaster {
+  header: string;
+  footer: string;
+  background: string;
+  logo: boolean;
+}
+model BlockStyle {
+  name: string;
+  text: string;
+  size: int32;
+  bold: boolean;
+  accent: boolean;
+}
+model PublicationDesign {
+  version: int32;
+  font: string;
+  fontName: string;
+  logo: string;
+  ink: string;
+  accent: string;
+  columns: int32;
+  gap: int32;
+  masters: PageMaster[];
+  blocks: BlockStyle[];
+}
+@get @route("/publications/{id}/design") op design(
+  @path id: string,
+  @query version?: int32,
+): PublicationDesign | Failure;
+@put @route("/publications/{id}/design") op saveDesign(
+  ...Write,
+  @path id: string,
+  @body data: PublicationDesign,
+): PublicationDesign | Failure;
 model LayoutElement {
+  accent?: boolean;
   id: string;
-  kind: "text" | "rectangle" | "line" | "ad";
+  picture?: string;
+  backdrop?: boolean;
+  kind: "image" | "text" | "rectangle" | "line" | "ad";
   x: int32;
   y: int32;
   width: int32;
   height: int32;
   text?: string;
   fontSize?: int32;
+  bold?: boolean;
+  align?: "left" | "center" | "right" | "justify";
+  cover?: boolean;
   appearanceId?: string;
   attachmentId?: string;
 }
 model LayoutPage {
+  artwork?: boolean;
+  master?: "first" | "inner" | "last" | "none";
   number: int32;
   elements: LayoutElement[];
 }
 model LayoutDocument {
+  designVersion?: int32;
+  number?: string;
+  date?: string;
   schemaVersion: int32;
   width: int32;
   height: int32;
@@ -45,6 +90,9 @@ model LayoutExport {
   downloadUrl: string;
 }
 model LayoutState {
+  publicationId: string;
+  latestDesign: int32;
+  design?: PublicationDesign;
   version: int32;
   status: Stage;
   issueLabel: string;
@@ -64,14 +112,45 @@ model ExportRequest {
 @route("/issues/{id}")
 interface Layouts {
   @get @route("layout") read(@path id: string): LayoutState | Failure;
-  @put @route("layout") save(...Write, @path id: string, @body data: LayoutSave): LayoutState | Failure;
-  @post @route("exports") exportPdf(...Write, @path id: string, @body data: ExportRequest): LayoutExport | Failure;
-  @get @route("exports/{exportId}/file") download(@path id: string, @path exportId: string): {
-    @header contentType: "application/pdf";
-    @body data: bytes;
-  } | Failure;
-  @get @route("layout/assets/{attachmentId}") asset(@path id: string, @path attachmentId: string): {
-    @header contentType: string;
-    @body data: bytes;
-  } | Failure;
+  @put @route("layout") save(
+    ...Write,
+    @path id: string,
+    @body data: LayoutSave,
+  ): LayoutState | Failure;
+  @post @route("layout/proof") proof(
+    ...Write,
+    @path id: string,
+    @body data: {
+      version: int32;
+      page: int32;
+    },
+  ):
+    | {
+        @header contentType: "application/pdf";
+        @body data: bytes;
+      }
+    | Failure;
+  @post @route("exports") exportPdf(
+    ...Write,
+    @path id: string,
+    @body data: ExportRequest,
+  ): LayoutExport | Failure;
+  @get @route("exports/{exportId}/file") download(
+    @path id: string,
+    @path exportId: string,
+  ):
+    | {
+        @header contentType: "application/pdf";
+        @body data: bytes;
+      }
+    | Failure;
+  @get @route("layout/assets/{attachmentId}") asset(
+    @path id: string,
+    @path attachmentId: string,
+  ):
+    | {
+        @header contentType: string;
+        @body data: bytes;
+      }
+    | Failure;
 }

@@ -7,6 +7,7 @@ import (
 	"pressdesk/internal/admin"
 	"pressdesk/internal/layouts"
 	"pressdesk/internal/media"
+	"strconv"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -14,6 +15,19 @@ import (
 func (a API) layouts(r chi.Router) {
 	s := layouts.Service{Service: a.Service, Store: media.Store{Root: a.StorageRoot}, Renderer: a.Renderer}
 	const base = "/api/v1/issues/{id}"
+	const design = "/api/v1/publications/{id}/design"
+	r.Put(design, command(a, s.SaveDesign))
+	r.Get(design, a.handle(func(w http.ResponseWriter, r *http.Request, q admin.Request) (any, error) {
+		version := 0
+		if value := r.URL.Query().Get("version"); value != "" {
+			v, e := strconv.Atoi(value)
+			if e != nil || v < 0 {
+				return nil, admin.Invalid
+			}
+			version = v
+		}
+		return s.Design(r.Context(), q, chi.URLParam(r, "id"), version)
+	}))
 	r.Get(base+"/layout/assets/{attachmentId}", func(w http.ResponseWriter, r *http.Request) {
 		q := admin.Request{ID: rand.Text()}
 		w.Header().Set("X-Request-ID", q.ID)
@@ -39,6 +53,14 @@ func (a API) layouts(r chi.Router) {
 		return s.Read(r.Context(), q, chi.URLParam(r, "id"))
 	}))
 	r.Put(base+"/layout", command(a, s.Save))
+	r.Post(base+"/layout/proof", a.handle(func(w http.ResponseWriter, r *http.Request, q admin.Request) (any, error) {
+		in, err := body[layouts.ProofInput](r)
+		if err != nil {
+			return nil, err
+		}
+		pdf, err := s.Proof(r.Context(), q, chi.URLParam(r, "id"), in)
+		return proofPDF(pdf), err
+	}))
 	r.Post(base+"/exports", command(a, s.Export))
 	r.Get(base+"/exports/{exportId}/file", func(w http.ResponseWriter, r *http.Request) {
 		q := admin.Request{ID: rand.Text()}
@@ -63,3 +85,5 @@ func (a API) layouts(r chi.Router) {
 		_, _ = io.Copy(w, f)
 	})
 }
+
+type proofPDF []byte

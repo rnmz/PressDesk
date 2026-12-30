@@ -6,6 +6,7 @@ import Modal from "../Modal.vue";
 import SearchPicker, { type Choice } from "../SearchPicker.vue";
 import {
   payments,
+  allocationLimit,
   formatAmount,
   decimalAmount,
   parseMinorAmount,
@@ -21,7 +22,7 @@ const emit = defineEmits<{ close: []; saved: [] }>();
 const busy = ref(false),
   error = ref(""),
   orderLabel = ref(""),
-  resolving = ref(!!props.orderId),
+  resolving = ref(!props.payment && !!props.orderId),
   loadingBalance = ref(false),
   eligible = ref(!props.orderId);
 const order = ref(props.orderId || ""),
@@ -124,11 +125,20 @@ async function findTargets(q: string, cursor: string) {
     q,
     cursor,
   );
+  const payment = props.payment;
   return {
     items: p.items.map((t) => ({
       id: t.kind + ":" + t.id,
       label: t.label,
-      description: targetLabel(t.kind),
+      capacity: t.capacity,
+      description:
+        targetLabel(t.kind) +
+        " · " +
+        formatAmount(
+          allocationLimit(payment.available, t.capacity).toString(),
+          payment.scale,
+          payment.currency,
+        ),
     })),
     nextCursor: p.nextCursor,
   };
@@ -139,10 +149,14 @@ function selectTarget(c: Choice) {
     kind: c.id.slice(0, separator) as Target["kind"],
     id: c.id.slice(separator + 1),
     label: c.label,
+    capacity: c.capacity ?? null,
   };
   targetLabelText.value = c.description + " · " + c.label;
   if (!amount.value && props.payment)
-    amount.value = decimalAmount(props.payment.available, props.payment.scale);
+    amount.value = decimalAmount(
+      allocationLimit(props.payment.available, c.capacity).toString(),
+      props.payment.scale,
+    );
 }
 onMounted(async () => {
   if (!props.payment) {
@@ -180,6 +194,11 @@ const operationLimit = computed(() => {
   if (kind.value === "release")
     return releaseOptions().find((e) => e.id === target.value)?.remaining;
   if (kind.value === "reverse") return BigInt(props.payment.amount);
+  if (kind.value === "allocate")
+    return allocationLimit(
+      props.payment.available,
+      targetChoice.value?.capacity,
+    );
   return BigInt(props.payment.available);
 });
 const operationAmount = computed(() =>
@@ -217,7 +236,11 @@ const operationReady = computed(() => {
     operationLimit.value === undefined
   )
     return false;
-  if (kind.value === "allocate" && target.value && !targetChoice.value)
+  if (
+    kind.value === "allocate" &&
+    (showTargets.value || target.value) &&
+    !targetChoice.value
+  )
     return false;
   if (kind.value !== "allocate" && !reason.value.trim()) return false;
   if (
@@ -241,7 +264,14 @@ function releaseSelected() {
 }
 async function save() {
   error.value = "";
-  if (!can("payments.manage")) return;
+  if (
+    busy.value ||
+    !can("payments.manage") ||
+    receiptError.value ||
+    loadingBalance.value ||
+    resolving.value
+  )
+    return;
   busy.value = true;
   try {
     if (!props.payment) {
@@ -446,13 +476,17 @@ function actionChanged() {
           <strong>{{
             targetChoice
               ? targetLabelText
-              : t("payments.whole_order") + " " + payment.orderNumber
+              : showTargets
+                ? t("payments.choose_specific_target")
+                : t("payments.whole_order") + " " + payment.orderNumber
           }}</strong>
         </p>
         <button type="button" @click="showTargets = !showTargets">
           {{
             showTargets
-              ? t("payments.hide")
+              ? targetChoice
+                ? t("payments.hide")
+                : t("payments.whole_order")
               : t("payments.choose_specific_target")
           }}
         </button>

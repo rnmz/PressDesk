@@ -190,3 +190,59 @@ Fresh installations seed English default role names: Administrator, Operator, Ed
 Localization uses two flat key-value dictionaries, `frontend/src/locales/en.json` and `frontend/src/locales/ru.json`, with semantic namespaced keys such as `common.save`, `orders.new_order`, `errors.validation_error` and `help.start.title`. Components call the typed `t("namespace.key")` helper; no source-language sentences are used as keys and no Russian text is embedded in components or TypeScript modules. English and Russian dictionaries must contain identical key sets; `i18n.test.ts` enforces parity. Help content and audit labels are stored in the same dictionaries. Adding a UI string requires adding the key to both files and using it through `t()`.
 
 The helper is intentionally small and dependency-free rather than adopting a full runtime library; it keeps the Vue `t()` call shape while the dictionary files remain compatible with a later migration to vue-i18n if pluralization or interpolation needs justify it.
+
+## ADR-032 - Windows development database port
+
+Probe the loopback port before starting the private cluster. If Windows blocks
+the default 55438 or it is occupied, let Windows assign a free port. Honor an
+explicit -DatabasePort or fail. Never attach to an unknown listener.
+
+Reserve the HTTP port during database port selection to prevent collisions. Release both probes before building.
+
+## ADR-033 - Monthly production and sales
+
+Use issue date for the reporting month and the first published transition in
+the issue timezone for actual release. Count confirmed, in-progress and completed
+order appearances, excluding moved and cancelled records. Attribute booked value
+to the order creator, never infer receipts. Keep currency and scale separate.
+Allocation for an ad spans multiple paid appearances only. Active ad and
+appearance allocations for that ad are mutually exclusive until released.
+
+## ADR-034 - Order completion and issue navigation
+
+A confirmed order may close directly once every active placement has been
+explicitly marked published. Export alone never completes an order. Issue
+filters include associated drafts and historical placements. Order totals
+remain for the entire order. Layout placement uses available page space and
+keeps manual editing and server preflight authoritative.
+
+## ADR-035 - Print geometry
+
+Treat page dimensions as trim. Chromium paints the outer page including bleed.
+Use pdfcpu to parse the local renderer output and explicitly set MediaBox,
+CropBox, BleedBox and TrimBox. Only images explicitly set to cover extend
+past touching trim edges. Text and other objects retain their trim coordinates.
+Optional alignment, weight and image fit are backward compatible with v1.
+No automatic CMYK conversion or PDF/X claim is made.
+
+## ADR-036 - Publication designs
+
+Store immutable, publication-scoped design revisions. An unsaved layout starts
+with the latest revision. Persist the chosen revision with the layout and keep
+legacy layouts unstyled. Page masters are decorative layers independent of
+booked placements. PDF import rasterizes a selected page locally. Reject
+fonts with restricted, bitmap-only or no-subsetting embedding flags. Limit
+design writes to publication managers and exclude binary data from audit.
+
+## ADR-037 — Editable PDF pages
+
+PDF.js extracts text and raster objects from a selected page in the browser.
+Remaining artwork becomes a background layer. Designers link objects to booked
+placements manually. Local edits belong to the layout version and preserve
+the original order materials. Layout JSON is limited to 32 MiB.
+
+## ADR-038 — Repository documentation
+
+Keep the project overview in the root README. Store documentation and local
+screenshots under docs/en and docs/ru. Keep agent discovery instructions
+at the repository root and use relative links for both hosting platforms.

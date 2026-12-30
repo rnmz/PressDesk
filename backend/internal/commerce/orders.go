@@ -331,11 +331,11 @@ type publicationMeta struct {
 	active                 bool
 }
 
-func (s Orders) List(ctx context.Context, q admin.Request, search, cursor, customer, status string) (admin.Page, error) {
+func (s Orders) List(ctx context.Context, q admin.Request, search, cursor, customer, status, issue string) (admin.Page, error) {
 	if e := s.read(ctx, q); e != nil {
 		return admin.Page{}, e
 	}
-	if !size(search, 200) || cursor != "" && !admin.ValidID(cursor) || customer != "" && !admin.ValidID(customer) {
+	if issue != "" && !admin.ValidID(issue) || !size(search, 200) || cursor != "" && !admin.ValidID(cursor) || customer != "" && !admin.ValidID(customer) {
 		return admin.Page{}, admin.Invalid
 	}
 	if status != "" && !slices.Contains([]string{"draft", "awaiting_confirmation", "confirmed", "in_progress", "completed", "cancelled"}, status) {
@@ -345,7 +345,8 @@ func (s Orders) List(ctx context.Context, q admin.Request, search, cursor, custo
  WHERE ($1='' OR strpos(lower(o.customer||' '||o.number),lower($1))>0)
  AND ($2='' OR (o.created,o.id)<(SELECT created,id FROM pressdesk.orders WHERE id=nullif($2,'')::uuid))
 	 AND ($3='' OR o."customerId"=nullif($3,'')::uuid) AND ($4='' OR o.status=$4)
- ORDER BY o.created DESC,o.id DESC LIMIT 31`, search, cursor, customer, status))
+ AND ($5='' OR EXISTS(SELECT 1 FROM pressdesk.ads a JOIN pressdesk.ad_issues ai ON ai.ad_id=a.id WHERE a.order_id=o.id AND ai.issue_id=nullif($5,'')::uuid))
+ ORDER BY o.created DESC,o.id DESC LIMIT 31`, search, cursor, customer, status, issue))
 }
 func (s Orders) Detail(ctx context.Context, q admin.Request, id string) (json.RawMessage, error) {
 	if e := s.read(ctx, q); e != nil {
@@ -376,7 +377,21 @@ func (s Orders) Detail(ctx context.Context, q admin.Request, id string) (json.Ra
 	if e != nil {
 		return nil, e
 	}
-	result, e := json.Marshal(map[string]any{"order": raw, "next": nextStages(status), "attachments": files})
+	next := nextStages(status)
+	if status == "confirmed" || status == "in_progress" {
+		var ready bool
+		if e = tx.QueryRowContext(ctx, `SELECT coalesce(bool_and(ai.status='published'),false)
+ FROM pressdesk.ads a JOIN pressdesk.ad_issues ai ON ai.ad_id=a.id
+ WHERE a.order_id=$1 AND ai.status NOT IN ('cancelled','moved')`, id).Scan(&ready); e != nil {
+			return nil, e
+		}
+		if ready {
+			next = []string{"completed"}
+		} else {
+			next = slices.DeleteFunc(next, func(s string) bool { return s == "completed" })
+		}
+	}
+	result, e := json.Marshal(map[string]any{"order": raw, "next": next, "attachments": files})
 	if e != nil {
 		return nil, e
 	}
@@ -389,7 +404,7 @@ func nextStages(status string) []string {
 	case "awaiting_confirmation":
 		return []string{"confirmed", "cancelled"}
 	case "confirmed":
-		return []string{"in_progress", "cancelled"}
+		return []string{"in_progress", "completed", "cancelled"}
 	case "in_progress":
 		return []string{"completed", "cancelled"}
 	default:

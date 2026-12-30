@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onBeforeRouteUpdate, onBeforeRouteLeave } from "vue-router";
 import { requestID } from "../payments/service";
 import { locale, t } from "../i18n";
 
@@ -46,6 +47,7 @@ const blocks = ref<Block[]>([]),
 const customerLabel = ref(""),
   publicationLabel = ref(""),
   issueQuery = ref("");
+const issueMonths = new Map<string, string>();
 const publicationNames = ref<Record<string, string>>({});
 async function findCustomers(q: string, cursor: string) {
   const p = await commerce.customers({ q, state: "active", cursor });
@@ -156,6 +158,38 @@ const block = computed(() => blocks.value.find((b) => b.id === blockId.value));
 const selected = ref<string[]>([]);
 const placement = ref<number>();
 const issueNames = ref<Record<string, string>>({});
+const snapshot = () =>
+  JSON.stringify([customerId.value, notes.value, ads.value]);
+let initial = snapshot();
+function unsaved() {
+  if (savedOrder.value)
+    return fileQueues.value.some((queue) => queue.length > 0);
+  return (
+    snapshot() !== initial ||
+    hasPendingAd.value ||
+    placement.value !== undefined ||
+    fileQueues.value.some((queue) => queue.length > 0)
+  );
+}
+function allowClose() {
+  if (busy.value) return false;
+  return (
+    !unsaved() ||
+    window.confirm(
+      t(savedOrder.value ? "orders.pendingUploads" : "orders.discardDraft"),
+    )
+  );
+}
+function warn(e: BeforeUnloadEvent) {
+  if (unsaved() || busy.value) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+}
+onBeforeRouteUpdate((to) => to.params.section === "orders" || allowClose());
+onBeforeRouteLeave(allowClose);
+onMounted(() => window.addEventListener("beforeunload", warn));
+onUnmounted(() => window.removeEventListener("beforeunload", warn));
 let hydrating = false;
 let optionsVersion = 0;
 async function init() {
@@ -179,6 +213,7 @@ async function init() {
         blockId: a.blockId,
         issues: a.issues.map((i) => i.id),
       }));
+      initial = snapshot();
       fileQueues.value = ads.value.map(() => []);
       for (const ad of props.order.ads)
         for (const issue of ad.issues)
@@ -254,6 +289,7 @@ async function loadIssues(
     );
     if (token !== optionsVersion) return;
     issues.value = result.items;
+    for (const i of issues.value) issueMonths.set(i.id, i.date.slice(0, 7));
     for (const i of issues.value)
       issueNames.value[i.id] = `${dateLabel(i.date)} · ${i.prefix}${i.number}`;
   } catch (e) {
@@ -296,7 +332,8 @@ async function editPlacement(index: number) {
   const original = props.order?.ads
     .flatMap((a) => a.issues)
     .find((i) => i.id === first);
-  if (original) month.value = original.date.slice(0, 7);
+  month.value =
+    original?.date.slice(0, 7) || issueMonths.get(first) || month.value;
   await nextTick();
   await options();
   blockId.value = ad.blockId;
@@ -349,7 +386,13 @@ function add() {
 }
 const createRequest = requestID();
 async function save() {
-  if (busy.value) return;
+  if (
+    busy.value ||
+    loading.value ||
+    hasPendingAd.value ||
+    editingContent.value !== undefined
+  )
+    return;
   if (savedOrder.value) {
     await sendFiles();
     return;
@@ -419,6 +462,7 @@ async function sendFiles() {
   }
 }
 function closeEditor() {
+  if (!allowClose()) return;
   if (savedOrder.value) emit("saved");
   else emit("close");
 }

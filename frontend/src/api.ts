@@ -166,3 +166,28 @@ export const api = {
       id ? "PUT" : "POST",
     ),
 };
+
+export async function pageProof(id: string, version: number, page: number) {
+  const res = await fetch(
+    "/api/v1/issues/" + encodeURIComponent(id) + "/layout/proof",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-PressDesk": "1" },
+      body: JSON.stringify({ version, page }),
+      signal: AbortSignal.timeout(100000),
+    },
+  ).catch(() => {
+    throw Error(t("common.server_unavailable_check_your_connection"));
+  });
+  if (
+    !res.ok ||
+    !res.headers.get("content-type")?.startsWith("application/pdf")
+  ) {
+    if (res.status === 401) user.value = undefined;
+    const data = await res.json().catch(() => null);
+    throw Error(
+      errors[data?.error?.code] || t("common.service_unavailable_try_again"),
+    );
+  }
+  return res.blob();
+}

@@ -108,12 +108,15 @@ const status = (b: Block) => {
     <div v-if="!pub && !initializing && !initError" class="empty sheet">
       <PanelsTopLeft />
       <h2>{{ t("catalog.no_publications") }}</h2>
-      <RouterLink v-if="can('publications.manage')" to="/publications">{{
-        t("common.to_publications")
-      }}</RouterLink>
+      <RouterLink
+        class="action-link"
+        v-if="can('publications.manage')"
+        to="/publications"
+        >{{ t("common.to_publications") }}</RouterLink
+      >
     </div>
     <template v-if="pub">
-      <div class="catalog-context">
+      <div class="catalog-context filter-panel">
         <label
           >{{ t("common.publication")
           }}<select v-model="id">

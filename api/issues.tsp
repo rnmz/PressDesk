@@ -122,3 +122,33 @@ model IssueDetail {
   @path id: string,
   @body data: Transition,
 ): Issue | Failure;
+
+model MonthlyIssue {
+  id: string;
+  date: string;
+  prefix: string;
+  number: int32;
+  status: Issue.status::type;
+  pages: int32;
+  released: string | null;
+  today: string;
+}
+model MonthlySale {
+  issue: string;
+  actor: string;
+  seller: string;
+  block: string;
+  currency: string;
+  scale: int32;
+  paid: int32;
+  free: int32;
+  amount: string;
+}
+model MonthlyReport {
+  issues: MonthlyIssue[];
+  sales: MonthlySale[];
+}
+@get @route("/reports/month") op monthReport(
+  @query publicationId: string,
+  @query month: string,
+): MonthlyReport | Failure;

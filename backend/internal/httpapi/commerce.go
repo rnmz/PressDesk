@@ -63,7 +63,7 @@ func (a API) commerce(r chi.Router) {
 	r.Post(tariffs, catalogCommand(a, s.Price))
 	r.Get("/api/v1/orders", a.handle(func(w http.ResponseWriter, r *http.Request, q admin.Request) (any, error) {
 		v := r.URL.Query()
-		return o.List(r.Context(), q, v.Get("q"), v.Get("cursor"), v.Get("customerId"), v.Get("status"))
+		return o.List(r.Context(), q, v.Get("q"), v.Get("cursor"), v.Get("customerId"), v.Get("status"), v.Get("issueId"))
 	}))
 	r.Get("/api/v1/orders/{id}", a.handle(func(w http.ResponseWriter, r *http.Request, q admin.Request) (any, error) {
 		return o.Detail(r.Context(), q, chi.URLParam(r, "id"))

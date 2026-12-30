@@ -261,12 +261,15 @@ function generated(result: Schema["Generated"]) {
     <div v-if="!pub && !busy && !error" class="empty sheet">
       <CalendarDays />
       <h2>{{ t("issues.add_a_publication_first") }}</h2>
-      <RouterLink v-if="can('publications.manage')" to="/publications">{{
-        t("common.to_publications")
-      }}</RouterLink>
+      <RouterLink
+        class="action-link"
+        v-if="can('publications.manage')"
+        to="/publications"
+        >{{ t("common.to_publications") }}</RouterLink
+      >
     </div>
     <template v-if="pub && month">
-      <div class="pubselect">
+      <div class="pubselect filter-panel">
         <select
           v-model="id"
           :aria-label="t('common.publication')"

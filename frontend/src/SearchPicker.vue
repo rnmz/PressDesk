@@ -2,7 +2,12 @@
 import { ref, watch, onMounted, onBeforeUnmount } from "vue";
 import { t } from "./i18n";
 import { message } from "./api";
-export type Choice = { id: string; label: string; description?: string };
+export type Choice = {
+  id: string;
+  label: string;
+  description?: string;
+  capacity?: string | null;
+};
 const props = defineProps<{
   modelValue: string;
   selectedLabel?: string;
@@ -44,6 +49,9 @@ async function find(more = false) {
 watch(query, () => {
   clearTimeout(timer);
   ++sequence;
+  items.value = [];
+  next.value = "";
+  error.value = "";
   busy.value = true;
   timer = setTimeout(() => void find(), 250);
 });
@@ -56,8 +64,8 @@ function choose(item: Choice) {
 }
 function change() {
   emit("update:modelValue", "");
-  query.value = "";
-  void find();
+  if (query.value) query.value = "";
+  else void find();
 }
 onMounted(() => {
   if (!props.modelValue) void find();

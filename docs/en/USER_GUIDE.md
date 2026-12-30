@@ -2,7 +2,7 @@
 
 ## Getting started
 
-1. Start the application using the [README](../README.md). On first sign-in, create an administrator using the code shown in the terminal.
+1. Start the application using the [README](../../README.md). On first sign-in, create an administrator using the code shown in the terminal.
 2. Add a publication and set its page format, currency and time zone.
 3. In Issues, save a schedule, preview dates and generate the issues.
 4. In Blocks and tariffs, add an advertising block and set a price.
@@ -83,6 +83,22 @@ appears under PDF exports when rendering succeeds. Editing an approved or export
 PDF generation requires a local Chromium executable. Configure
 PRESSDESK_CHROMIUM_PATH if automatic detection fails. Output is RGB and
 requires independent prepress validation for PDF/X or CMYK workflows.
+
+### Import a PDF page
+
+In **Layout and PDF**, select the destination page, choose **Import PDF** and
+pick a source page. Review the preview before replacing the page. Replacement
+removes its existing objects and ad links. Use Undo to restore them before saving.
+Check line breaks and font sizes. Select a text or image object to link it to
+an available booking. This uses the booked dimensions. For a scan or complex
+artwork, import the page as a single image. The importer does not perform OCR.
+
+### Monthly reports
+
+Choose a publication and month in **Reports**. The scheduled date determines
+which issues appear. Select a timing category to filter the results. Users with
+sales access can review paid and free placements and sales by employee.
+Download CSV to work with the filtered figures.
 
 ### A lost response
 

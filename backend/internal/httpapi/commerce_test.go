@@ -267,6 +267,10 @@ func checkOrders(t *testing.T, call func(string, string, string, int) string, bi
 	if e := json.Unmarshal([]byte(post("orders/"+order.ID+"/status", `{"version":2,"status":"awaiting_confirmation","reason":""}`, 200)), &saved); e != nil || saved.ID != order.ID {
 		t.Fatal("order workflow", e)
 	}
+	reportPath := "reports/month?publicationId=" + pid + "&month=2090-01"
+	if strings.Contains(get(reportPath), "seller") {
+		t.Fatal("unconfirmed sale")
+	}
 	checkPayments(t, call, order.ID, customer.Customer.ID, order.Ads[0].AdID, detail.Order.Ads[0].Issues[0].AppearanceID)
 	post("orders/"+order.ID+"/status", `{"version":3,"status":"cancelled","reason":""}`, 400)
 	appearance := detail.Order.Ads[0].Issues[0]
@@ -275,6 +279,23 @@ func checkOrders(t *testing.T, call func(string, string, string, int) string, bi
 	post("orders/"+order.ID+"/status", `{"version":3,"status":"confirmed"}`, 409)
 	expire(false)
 	post("orders/"+order.ID+"/status", `{"version":3,"status":"confirmed"}`, 200)
+	if !strings.Contains(get("orders?issueId="+issueOne+"&status=confirmed"), order.ID) || strings.Contains(get("orders?issueId="+issueOne+"&status=draft"), order.ID) {
+		t.Fatal("issue order filter")
+	}
+	call("GET", "orders?issueId=invalid", "", 400)
+	if !strings.Contains(post("orders/"+order.ID+"/status", `{"version":4,"status":"completed"}`, 409), "ORDER_UNFINISHED") {
+		t.Fatal("premature completion")
+	}
+	var report struct {
+		Issues []struct{ ID string }
+		Sales  []struct {
+			Paid, Free     int
+			Seller, Amount string
+		}
+	}
+	if err := json.Unmarshal([]byte(get(reportPath)), &report); err != nil || len(report.Issues) != 2 || len(report.Sales) != 2 || report.Sales[0].Seller == "" || report.Sales[0].Paid != 1 {
+		t.Fatal("monthly report", get(reportPath))
+	}
 	for i, stage := range []string{"prepared", "placed", "proofed"} {
 		if stage == "placed" {
 			if !strings.Contains(post("orders/"+order.ID+"/appearances/"+appearance.AppearanceID+"/status", `{"version":2,"status":"placed"}`, 409), "FRAME_MISSING") {

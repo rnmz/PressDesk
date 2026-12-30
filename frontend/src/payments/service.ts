@@ -83,3 +83,10 @@ export function formatAmount(raw: string, scale: number, currency: string) {
     currency
   );
 }
+
+export function allocationLimit(available: string, capacity?: string | null) {
+  const balance = BigInt(available);
+  return capacity != null && BigInt(capacity) < balance
+    ? BigInt(capacity)
+    : balance;
+}

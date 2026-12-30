@@ -15,7 +15,7 @@ import (
 )
 
 type Renderer interface {
-	Render(context.Context, []byte) ([]byte, string, error)
+	Render(context.Context, []byte, Document) ([]byte, string, error)
 }
 type Service struct {
 	admin.Service
@@ -59,8 +59,24 @@ func (s Service) Save(ctx context.Context, q admin.Request, id string, in SaveIn
 		}
 		d := in.Document
 		base := state.Document
+		d.Number = base.Number
+		d.Date = base.Date
+		if d.DesignVersion < 0 || d.DesignVersion > state.LatestDesign {
+			return admin.Invalid
+		}
 		if d.Width != base.Width || d.Height != base.Height || d.Margin != base.Margin || d.Bleed != base.Bleed || len(d.Pages) != len(base.Pages) {
 			return admin.Invalid
+		}
+		if d.DesignVersion > 0 {
+			if d.DesignVersion == base.DesignVersion {
+				d.Design = base.Design
+			} else {
+				design, e := readDesign(ctx, tx, state.PublicationID, d.DesignVersion)
+				if e != nil {
+					return e
+				}
+				d.Design = &design
+			}
 		}
 		if err = validate(d); err != nil {
 			return err
@@ -143,7 +159,7 @@ func (s Service) Export(ctx context.Context, q admin.Request, id string, in Expo
 	if err != nil {
 		return result, err
 	}
-	pdf, renderer, err := s.Renderer.Render(ctx, html)
+	pdf, renderer, err := s.Renderer.Render(ctx, html, state.Document)
 	if err != nil {
 		return result, err
 	}
@@ -277,4 +293,62 @@ func reviseFrames(ctx context.Context, tx *sql.Tx, issue, actor string, before, 
 		}
 	}
 	return nil
+}
+
+type ProofInput struct {
+	Version int `json:"version"`
+	Page    int `json:"page"`
+}
+
+// Proof renders one saved page without advancing workflow or storing a production export.
+func (s Service) Proof(ctx context.Context, q admin.Request, id string, in ProofInput) ([]byte, error) {
+	m, err := s.Me(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	if !m.Can("issues.manage") {
+		return nil, admin.Denied
+	}
+	if !admin.ValidID(id) || in.Version < 1 || in.Page < 1 {
+		return nil, admin.Invalid
+	}
+	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
+	if err != nil {
+		return nil, err
+	}
+	state, manifest, _, err := load(ctx, tx, id)
+	tx.Rollback()
+	if err != nil {
+		return nil, err
+	}
+	if in.Version != state.Version {
+		return nil, admin.Conflict
+	}
+	d := state.Document
+	if in.Page > len(d.Pages) {
+		return nil, admin.Invalid
+	}
+	p := d.Pages[in.Page-1]
+	if len(p.Elements) == 0 && !hasArtwork(d, p) {
+		return nil, NotReady
+	}
+	d.TotalPages = len(d.Pages)
+	d.ProofPage = p.Number
+	p.Number = 1
+	d.Pages = []Page{p}
+	html, err := RenderHTML(d, manifest, s.Store)
+	if err != nil {
+		return nil, err
+	}
+	if s.Renderer == nil {
+		return nil, RendererUnavailable
+	}
+	pdf, _, err := s.Renderer.Render(ctx, html, d)
+	if err != nil {
+		return nil, err
+	}
+	if !bytes.HasPrefix(pdf, []byte("%PDF-")) || countPDFPages(pdf) != 1 {
+		return nil, RendererUnavailable
+	}
+	return pdf, nil
 }

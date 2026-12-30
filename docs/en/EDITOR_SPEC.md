@@ -52,7 +52,7 @@ Example:
           "y": 10,
           "width": 100,
           "height": 30,
-          "text": "Заголовок материала",
+          "text": "Article headline",
           "fontSize": 18
         }
       ]
@@ -136,3 +136,39 @@ Use a separate print route/template. It must render from a saved immutable layou
 - Store renderer version and export settings with the output.
 
 Do not claim PDF/X, CMYK or ICC compliance in the initial release.
+
+## Print checks and single page proofs
+
+The trim size is the saved page width and height. The outer PDF sheet adds
+twice the bleed to each dimension. A cover image extends through bleed on
+edges that touch trim and may crop. Contain remains the default. Red guides
+show trim and green guides show the inner margin. Guides never print.
+Source PPI is an estimate based on decoded dimensions and physical fit,
+not a measurement of the final embedded PDF image. The adjustable starting
+threshold is 300 ppi. Agree the threshold with the print provider.
+The proof button downloads one saved page without approval, history or status
+changes. It may show unfinished content. Final export still checks all pages.
+Neither output guarantees CMYK, PDF/X, ICC output intents or printer acceptance.
+
+## Publication templates
+
+Publication managers can save numbered revisions in Design and templates.
+The first saved layout pins the selected revision. Changing a publication
+design does not change saved issues. Choose the revision and the page master
+in Layout and PDF. Page masters include cover, inside, back and none.
+The automatic choice for a one-page issue is the cover.
+
+Use {issue}, {date}, {page} and {pages} for running text. Styles and reusable
+blocks copy their settings to text elements. Grid guides are not printed.
+The embedded font applies to the whole issue. Use only fonts licensed for
+embedding, subsetting and sharing with publication readers. The server checks
+OS/2 embedding flags. Font size limit is 5 MiB. The design JSON including
+base64 assets must fit 20 MiB. Old revisions retain assets.
+
+Set the desired page number before opening a PDF. PDF.js renders only that
+page locally at up to 300 ppi and 5200 pixels on the long edge. The background
+fills the full sheet including bleed. Check its proportions and effective
+resolution. A page with no elements may be marked Finished page if it has
+a background. This omits running text and logo and keeps the background.
+It does not discharge any placement requirements. Switching design clears
+finished confirmations. A proof does not advance publication status.

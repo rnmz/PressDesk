@@ -136,6 +136,14 @@ func TestAdministration(t *testing.T) {
 	post("publications", strings.Replace(pub, "210", "1", 1), 400)
 	pid := id(post("publications", pub, 200))
 	checkCommerce(t, call, pid, pub)
+	designPath := "publications/" + pid + "/design"
+	designInput := `{"version":0,"ink":"#202020","accent":"#226633","columns":3,"gap":4,"masters":[{"header":"Front {issue}"},{"footer":"{page} / {pages}"},{"header":"Last"}],"blocks":[]}`
+	call("PUT", designPath, designInput, 200)
+	call("PUT", designPath, designInput, 409)
+	call("PUT", designPath, strings.Replace(designInput, "#202020", "red", 1), 400)
+	if !strings.Contains(get(designPath), "Front {issue}") {
+		t.Fatal("design not saved")
+	}
 	rules := "publications/" + pid + "/schedules"
 	get(rules)
 	plan := `{"version":0,"frequency":"daily","start":"2090-01-01","end":"","weekdays":[],"day":1,"skip":["2090-01-02"],"extra":[],"intake":{"days":1,"clock":"14:00"},"layout":null,"proof":null}`

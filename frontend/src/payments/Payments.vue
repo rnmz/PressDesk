@@ -125,7 +125,10 @@ function method(kind: string) {
     <p class="field-help">
       {{ t("payments.each_payment_belongs_to_one_order") }}
     </p>
-    <div v-if="order() || customer()" class="payment-filter-context">
+    <div
+      v-if="order() || customer()"
+      class="payment-filter-context filter-panel"
+    >
       <div>
         <small>{{
           order()
@@ -234,10 +237,6 @@ function method(kind: string) {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #e8f1ed;
 }
 .payment-filter-context strong {
   display: block;

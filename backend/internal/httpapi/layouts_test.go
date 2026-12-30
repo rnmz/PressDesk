@@ -15,7 +15,7 @@ import (
 // Chromium itself is covered by the optional renderer integration test.
 type testPDFRenderer struct{}
 
-func (testPDFRenderer) Render(_ context.Context, html []byte) ([]byte, string, error) {
+func (testPDFRenderer) Render(_ context.Context, html []byte, _ layouts.Document) ([]byte, string, error) {
 	n := bytes.Count(html, []byte(`<section class="page">`))
 	var out strings.Builder
 	out.WriteString("%PDF-1.4\n")
@@ -54,6 +54,17 @@ func exportTestLayout(t *testing.T, call func(string, string, string, int) strin
 	var state layouts.State
 	if err := json.Unmarshal([]byte(call("GET", "issues/"+issue+"/layout", "", 200)), &state); err != nil {
 		t.Fatal(err)
+	}
+	proofPath := "issues/" + issue + "/layout/proof"
+	call("POST", proofPath, "missing", 403)
+	call("POST", proofPath, fmt.Sprintf(`{"version":%d,"page":1}`, state.Version+1), 409)
+	call("POST", proofPath, fmt.Sprintf(`{"version":%d,"page":0}`, state.Version), 400)
+	if pdf := call("POST", proofPath, fmt.Sprintf(`{"version":%d,"page":1}`, state.Version), 200); strings.Count(pdf, "/Type /Page") != 1 {
+		t.Fatal("expected one proof page")
+	}
+	var after layouts.State
+	if err := json.Unmarshal([]byte(call("GET", "issues/"+issue+"/layout", "", 200)), &after); err != nil || after.Status != state.Status || len(after.Exports) != len(state.Exports) {
+		t.Fatal("proof modified issue")
 	}
 	var result layouts.Export
 	body := fmt.Sprintf(`{"version":%d}`, state.Version)

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"pressdesk/internal/admin"
@@ -19,10 +20,11 @@ func load(ctx context.Context, tx *sql.Tx, id string) (State, map[string]resolve
 	}
 	var status string
 	var pages, w, h, m, b int
-	err := tx.QueryRowContext(ctx, `SELECT i.status,i.pages,p.width,p.height,p.margin,p.bleed,
+	var number, date string
+	err := tx.QueryRowContext(ctx, `SELECT p.id,i.prefix||i.number,to_char(i.issue_date,'YYYY-MM-DD'),(SELECT coalesce(max(version),0) FROM pressdesk.designs WHERE publication_id=p.id),i.status,i.pages,p.width,p.height,p.margin,p.bleed,
 	 p.name||' · '||i.prefix||i.number||' · '||i.issue_date
 	 FROM pressdesk.issues i JOIN pressdesk.publications p ON p.id=i.publication_id WHERE i.id=$1`, id).
-		Scan(&status, &pages, &w, &h, &m, &b, &s.IssueLabel)
+		Scan(&s.PublicationID, &number, &date, &s.LatestDesign, &status, &pages, &w, &h, &m, &b, &s.IssueLabel)
 	if errors.Is(err, sql.ErrNoRows) {
 		return s, r, "", admin.Missing
 	}
@@ -47,6 +49,21 @@ func load(ctx context.Context, tx *sql.Tx, id string) (State, map[string]resolve
 		if err = json.Unmarshal(manifest, &r); err != nil {
 			return s, r, status, err
 		}
+	}
+	if s.Version == 0 {
+		s.Document.DesignVersion = s.LatestDesign
+	}
+	if s.Document.Number == "" {
+		s.Document.Number = number
+		s.Document.Date = date
+	}
+	if s.Document.DesignVersion > 0 {
+		style, e := readDesign(ctx, tx, s.PublicationID, s.Document.DesignVersion)
+		if e != nil {
+			return s, r, status, e
+		}
+		s.Design = &style
+		s.Document.Design = s.Design
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT ai.id,a.headline,a.body,a.contacts,ai.width,ai.height,
 	 coalesce((SELECT jsonb_agg(jsonb_build_object('id',f.id,'fileName',f.file_name,'contentType',f.content_type,
@@ -132,7 +149,13 @@ func resolve(ctx context.Context, tx *sql.Tx, d Document, ads []Ad) (map[string]
 			if ad == nil {
 				return nil, admin.Invalid
 			}
-			v := resolved{Text: ad.Headline + "\n" + ad.Body + "\n" + ad.Contacts}
+			lines := []string{ad.Headline}
+			for _, line := range []string{ad.Body, ad.Contacts} {
+				if line != "" {
+					lines = append(lines, line)
+				}
+			}
+			v := resolved{Text: strings.Join(lines, "\n")}
 			if e.AttachmentID != "" {
 				err := tx.QueryRowContext(ctx, `SELECT f.storage_key,f.content_type,f.sha256 FROM pressdesk.ad_attachments f
 				 JOIN pressdesk.ad_issues ai ON ai.ad_id=f.ad_id WHERE f.id=$1 AND ai.id=$2

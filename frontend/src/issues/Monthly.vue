@@ -1,0 +1,514 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from "vue";
+import { useRoute } from "vue-router";
+import { can, message } from "../api";
+import { t } from "../i18n";
+import { formatAmount } from "../payments/service";
+import {
+  planning,
+  stages,
+  dateLabel,
+  today,
+  reportMonth,
+  timing,
+  summarize,
+  type Publication,
+  type MonthlyIssue,
+  type Sale,
+} from "./service";
+const props = defineProps<{ reports: boolean }>();
+const route = useRoute();
+const pubs = ref<Publication[]>([]),
+  pub = ref(""),
+  month = ref(""),
+  issues = ref<MonthlyIssue[]>([]),
+  sales = ref<Sale[]>([]),
+  selected = ref(""),
+  busy = ref(true),
+  error = ref("");
+const commercial = computed(
+  () => props.reports && (can("orders.read") || can("orders.manage")),
+);
+onMounted(async () => {
+  try {
+    pubs.value = await planning.publications();
+    const first =
+      pubs.value.find((p) => p.id === route.query.pub) ||
+      pubs.value.find((p) => p.active) ||
+      pubs.value[0];
+    if (!first) {
+      busy.value = false;
+      return;
+    }
+    pub.value = first.id;
+    month.value = /^\d{4}-(0[1-9]|1[012])$/.test(String(route.query.month))
+      ? String(route.query.month)
+      : today(first.timezone).slice(0, 7);
+  } catch (e) {
+    error.value = message(e);
+    busy.value = false;
+  }
+});
+const periodFilter = ref<ReturnType<typeof timing> | "total">("total");
+const matching = computed(() =>
+  issues.value.filter(
+    (i) => periodFilter.value === "total" || timing(i) === periodFilter.value,
+  ),
+);
+const visible = computed(() =>
+  matching.value.filter((i) => !selected.value || selected.value === i.id),
+);
+function filterTiming(value: typeof periodFilter.value) {
+  periodFilter.value = value;
+  selected.value = "";
+}
+let seq = 0;
+async function load() {
+  const token = ++seq;
+  error.value = "";
+  issues.value = [];
+  sales.value = [];
+  if (!pub.value || !month.value) {
+    busy.value = false;
+    return;
+  }
+  busy.value = true;
+  try {
+    const result = await reportMonth(pub.value, month.value);
+    if (token === seq) {
+      issues.value = result.issues;
+      sales.value = result.sales;
+      if (!matching.value.some((i) => i.id === selected.value))
+        selected.value = "";
+    }
+  } catch (e) {
+    if (token === seq) error.value = message(e);
+  } finally {
+    if (token === seq) busy.value = false;
+  }
+}
+watch([pub, month], () => {
+  filterTiming("total");
+  void load();
+});
+const counts = computed(() =>
+  (
+    [
+      "total",
+      "onTime",
+      "late",
+      "overdue",
+      "pending",
+      "cancelled",
+      "unknown",
+    ] as const
+  )
+    .map((key) => ({
+      key,
+      n:
+        key === "total"
+          ? issues.value.length
+          : issues.value.filter((i) => timing(i) === key).length,
+    }))
+    .filter((x) => x.key !== "unknown" || x.n),
+);
+function totals(rows: Sale[]) {
+  const { paid, free, sums } = summarize(rows);
+  return [
+    paid,
+    free,
+    sums
+      .map((s) => formatAmount(String(s.amount), s.scale, s.currency))
+      .join(" + ") || "—",
+  ];
+}
+const metrics = computed(() => [
+  t("reports.paid"),
+  t("reports.free"),
+  t("reports.amount"),
+]);
+const rows = computed(() =>
+  visible.value.map((i) => ({
+    id: i.id,
+    cells: [
+      i.prefix + i.number,
+      dateLabel(i.date),
+      stages[i.status],
+      i.pages,
+      ...(props.reports
+        ? [
+            i.released ? dateLabel(i.released) : "—",
+            t(`reports.${timing(i)}` as const),
+          ]
+        : []),
+      ...(commercial.value
+        ? totals(sales.value.filter((s) => s.issue === i.id))
+        : []),
+    ],
+  })),
+);
+const headers = computed(() => [
+  t("reports.issue"),
+  t("reports.plan"),
+  t("reports.status"),
+  t("reports.pages"),
+  ...(props.reports ? [t("reports.actual"), t("reports.timing")] : []),
+  ...(commercial.value ? metrics.value : []),
+]);
+const subset = computed(() =>
+  sales.value.filter((s) => visible.value.some((i) => s.issue === i.id)),
+);
+const groups = computed(() =>
+  (["seller", "block"] as const).map((field) => {
+    const map = new Map<string, Sale[]>();
+    for (const s of subset.value) {
+      const key = field === "seller" ? s.actor : s.block;
+      const items = map.get(key) ?? [];
+      items.push(s);
+      map.set(key, items);
+    }
+    return {
+      title: field === "seller" ? t("reports.bySeller") : t("reports.byBlock"),
+      headers: [t(`reports.${field}` as const), ...metrics.value],
+      rows: [...map.values()].map((items) => [
+        items[0][field],
+        ...totals(items),
+      ]),
+    };
+  }),
+);
+function download() {
+  const data = [
+    [
+      t("reports.publication"),
+      pubs.value.find((p) => p.id === pub.value)?.name || "",
+      t("reports.month"),
+      month.value,
+    ],
+    [
+      t("reports.timing"),
+      t(`reports.${periodFilter.value}` as const),
+      t("reports.total"),
+      rows.value.length,
+    ],
+    [],
+    headers.value,
+    ...rows.value.map((r) => r.cells),
+  ];
+  if (commercial.value)
+    data.push(
+      [],
+      [t("reports.sales"), ...metrics.value],
+      ["", ...totals(subset.value)],
+    );
+  if (commercial.value)
+    for (const g of groups.value)
+      data.push(
+        [],
+        [
+          g.title,
+          selected.value
+            ? rows.value.find((r) => r.id === selected.value)?.cells[0] || ""
+            : t(`reports.${periodFilter.value}` as const),
+        ],
+        g.headers,
+        ...g.rows,
+      );
+  const csv = data
+    .map((row) =>
+      row
+        .map(
+          (v) =>
+            '"' +
+            String(v)
+              .replace(/^(?=\s*[=+@-])/, "'")
+              .replaceAll('"', '""') +
+            '"',
+        )
+        .join(";"),
+    )
+    .join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }),
+  );
+  a.download = "PressDesk-" + pub.value + "-" + month.value + ".csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+</script>
+<template>
+  <article class="commerce monthly">
+    <div class="heading">
+      <h1>{{ reports ? t("reports.title") : t("common.layout_and_pdf") }}</h1>
+      <button v-if="reports && rows.length" @click="download">
+        {{ t("reports.csv") }}
+      </button>
+    </div>
+    <div class="filters filter-panel">
+      <label
+        >{{ t("reports.publication")
+        }}<select v-model="pub">
+          <option v-for="p in pubs" :key="p.id" :value="p.id">
+            {{ p.name }}
+          </option>
+        </select></label
+      >
+      <label
+        >{{ t("reports.month")
+        }}<input :disabled="!pub" type="month" v-model="month" required
+      /></label>
+      <button :disabled="busy || !month" @click="load">
+        {{ t("reports.refresh") }}
+      </button>
+    </div>
+    <p v-if="error" role="alert">{{ error }}</p>
+    <p v-else-if="busy">{{ t("reports.loading") }}</p>
+    <p v-else-if="!pub">{{ t("reports.none") }}</p>
+    <template v-else-if="month">
+      <template v-if="reports">
+        <p>{{ t("reports.basis") }}</p>
+        <div class="stats">
+          <button
+            type="button"
+            v-for="c in counts"
+            :key="c.key"
+            :class="c.key"
+            :aria-pressed="periodFilter === c.key"
+            @click="filterTiming(c.key)"
+          >
+            {{ t(`reports.${c.key}` as const) }}<strong>{{ c.n }}</strong>
+          </button>
+        </div>
+      </template>
+      <div v-if="reports && matching.length" class="filters">
+        <label
+          >{{ t("reports.issue")
+          }}<select v-model="selected" :aria-label="t('reports.issue')">
+            <option value="">{{ t("reports.all") }}</option>
+            <option v-for="i in matching" :key="i.id" :value="i.id">
+              {{ i.prefix }}{{ i.number }} · {{ dateLabel(i.date) }}
+            </option>
+          </select></label
+        >
+      </div>
+      <p v-if="!rows.length">
+        {{ issues.length ? t("reports.noMatch") : t("reports.empty") }}
+      </p>
+      <div v-else class="sheet scroll">
+        <table>
+          <thead>
+            <tr>
+              <th v-for="h in headers" :key="h">{{ h }}</th>
+              <th v-if="!reports"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in rows" :key="r.id">
+              <td v-for="(v, j) in r.cells" :key="j" :data-label="headers[j]">
+                {{ v }}
+              </td>
+              <td v-if="!reports">
+                <RouterLink
+                  class="action-link"
+                  :to="{ path: '/layout', query: { issue: r.id, pub, month } }"
+                  >{{ t("reports.open") }} →</RouterLink
+                >
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <section v-if="commercial && rows.length">
+        <div class="filters">
+          <h2>{{ t("reports.sales") }}</h2>
+        </div>
+        <p>{{ t("reports.note") }}</p>
+        <div class="stats">
+          <div v-for="(v, k) in totals(subset)" :key="k">
+            {{ metrics[k] }}<strong>{{ v }}</strong>
+          </div>
+        </div>
+        <p v-if="!subset.length">{{ t("reports.nosales") }}</p>
+        <template v-else
+          ><div v-for="g in groups" :key="g.title">
+            <h3>{{ g.title }}</h3>
+            <div class="sheet scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th v-for="h in g.headers" :key="h">{{ h }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(row, k) in g.rows" :key="k">
+                    <td
+                      v-for="(v, j) in row"
+                      :key="j"
+                      :data-label="g.headers[j]"
+                    >
+                      {{ v }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div></template
+        >
+      </section>
+    </template>
+  </article>
+</template>
+<style scoped>
+.monthly {
+  min-width: 0;
+  padding-bottom: 40px;
+}
+.filters,
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: end;
+  margin: 22px 0;
+}
+.filters label {
+  display: grid;
+  gap: 5px;
+  max-width: 100%;
+}
+.filters select {
+  max-width: 100%;
+}
+.filters h2 {
+  margin-right: auto;
+}
+.stats {
+  align-items: stretch;
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.stats button {
+  border: 0;
+  border-radius: 0;
+  display: block;
+  text-align: left;
+  font-weight: 400;
+}
+.stats button[aria-pressed="true"] {
+  background: var(--selected);
+  box-shadow: inset 0 -3px var(--accent);
+}
+.stats button:hover {
+  background: var(--soft);
+}
+.stats button,
+.stats div {
+  flex: 1 1 124px;
+  padding: 14px;
+  background: white;
+  font-size: 13px;
+  color: var(--muted);
+}
+strong {
+  display: block;
+  color: var(--ink);
+  font-size: 23px;
+}
+.late strong,
+.overdue strong,
+[role="alert"] {
+  color: #a63d22;
+}
+.onTime strong,
+a {
+  color: var(--accent);
+}
+.scroll {
+  overflow: auto;
+  max-width: 100%;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+th,
+td {
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+}
+th {
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 13px;
+}
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+tbody tr:hover {
+  background: #f5faf7;
+}
+p {
+  color: var(--muted);
+}
+@media (max-width: 650px) {
+  .scroll {
+    background: none;
+    border: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+  table,
+  tbody,
+  tr,
+  td {
+    display: block;
+    white-space: normal;
+  }
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  tr {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: var(--card-radius);
+    padding: 10px 14px;
+    margin-bottom: 12px;
+  }
+  td {
+    border: 0;
+    padding: 5px 0;
+    overflow-wrap: anywhere;
+  }
+  td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: right;
+  }
+  td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    text-align: left;
+    font-size: 14px;
+  }
+  td:first-child {
+    font-weight: 700;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 5px;
+  }
+  .action-link {
+    width: 100%;
+    background: var(--soft);
+  }
+}
+</style>

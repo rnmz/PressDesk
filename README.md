@@ -1,224 +1,79 @@
 # PressDesk
 
-PressDesk is a multi-user web application for managing newspaper advertising and
-issue planning. It brings customers, orders, advertising rates, production
-statuses and simulated payments into one workspace.
+**Advertising sales, issue planning and page layout for newspapers and magazines.**
 
-## Features
+PressDesk is a self-hosted web app for teams that sell advertising and produce print issues. Sales staff book ads against specific issues. Designers see which placements still need space. Editors check proofs, approve the issue and record when it was published.
 
-- Manage multiple publications with independent formats, time zones and schedules.
-- Plan issues in calendar, list and deadline views. Generate issues from a schedule
-  after reviewing the proposed dates.
-- Maintain customer records, advertising blocks and dated tariff revisions.
-- Create paid or free advertisements, select issues and preserve the price
-  applicable to each placement.
-- Track order and placement statuses separately from issue publication.
-- Record simulated payments, allocations, refunds and reversals with an audit trail.
-- Manage users and permission-based roles. English-first interface with Russian localization.
-- Upload and download advertisement attachments through authorized endpoints.
-- Edit issue layouts, validate placements and generate downloadable PDF exports
-  from saved layout versions.
+[Quick start](#quick-start) · [User guide](docs/en/USER_GUIDE.md) · [Development](docs/en/DEVELOPMENT.md) · [Architecture](docs/en/ARCHITECTURE.md) · [MIT license](LICENSE)
 
-PDF output uses local Chromium and produces RGB PDFs. PDF/X, CMYK, ICC profiles
-and automatic bleed marks are not certified. Payments are simulated.
+![PressDesk monthly production report with issue dates, deadlines and advertising sales](docs/en/images/reports.png)
 
-## Project status
+## From booking to publication
 
-PressDesk v1 scope is closed. It covers publications, schedules and issues,
-customers, advertising blocks and tariffs, orders and advertisements,
-attachments, simulated payments, issue layouts and PDF export. Remaining
-features and operational checks are tracked in the
-[post-v1 backlog](docs/ROADMAP.md#post-v1-backlog-not-part-of-v1). See
-[AUDIT.md](docs/AUDIT.md) for the latest regression review and known
-limitations, and [SECURITY.md](docs/SECURITY.md) before exposing an installation
-beyond local development.
+A bookstore buys a quarter-page ad in three consecutive issues. Enter the order once. Each placement keeps its agreed price and has its own production status. If the second issue runs late, the team can see which deadline slipped without changing the other two bookings.
 
-## Quick start on Windows
+| Stage | What the team can do |
+| --- | --- |
+| **Plan** | Set publication formats, schedules and deadlines. Preview issue dates before adding them to the calendar. |
+| **Sell** | Choose ad sizes and rates, attach artwork and book one or more issues per order. |
+| **Design** | Reuse page masters, fonts and logos. Import a PDF page, edit text and images, and link artwork to a booking. |
+| **Proof** | Check for missing placements, overlapping frames and text overflow. Download a single-page proof before approving the issue. |
+| **Publish** | Export a saved layout, retain previous PDFs and record the actual publication date separately. |
+| **Review** | Compare scheduled and actual dates, inspect sales by issue or salesperson, and download CSV reports. |
 
-### Prerequisites
+![PressDesk layout editor with a selected frame, page controls and dimensions in millimetres](docs/en/images/layout.png)
 
-- Go 1.27.4
-- Node.js 26.13 with npm
-- PostgreSQL 18
-- Google Chrome, Microsoft Edge or Chromium for PDF export
-- Windows PowerShell 5.1
+## Quick start
 
-From the repository root, run
+Choose one local setup. The Windows launcher and Docker Compose store their data separately.
+
+### Windows
+
+Install Go 1.27.4, Node.js 26.13 with npm, PostgreSQL 18 and Windows PowerShell 5.1. For PDF output, install Chrome, Edge or Chromium. Run this command from the repository root.
 
 ```powershell
 .\Start-PressDesk.cmd
 ```
 
-The launcher builds the application and starts a dedicated local PostgreSQL
-instance. Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
-It installs frontend dependencies when needed and uses pnpm 11.25.0 if pnpm
-is unavailable.
+Open [127.0.0.1:8080](http://127.0.0.1:8080). Use the setup code printed in the terminal to create the first administrator. Keep the terminal open while you work. Press **Ctrl+C** to stop the server. Local data lives in `%LOCALAPPDATA%\PressDesk`.
 
-To choose different ports, pass `-Port` and `-DatabasePort` to the launcher.
-Local data lives under `%LOCALAPPDATA%\PressDesk`. Stop the application with
-Ctrl+C. Keep that directory private and include it in backups.
+### Docker Compose
 
-On the first visit, enter the setup code printed in the terminal and create
-an administrator account with a password of at least 12 characters. On later
-visits, sign in with that account. The interface opens in English; choose
-Russian from the language selector if needed.
-
-## Docker Compose for development
-
-Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a random
-alphanumeric value and `PRESSDESK_SETUP_TOKEN` to an independent random
-value of at least 32 characters. Do not commit the file.
+Copy [`.env.example`](.env.example) to `.env`. Set `POSTGRES_PASSWORD` to a random alphanumeric password and `PRESSDESK_SETUP_TOKEN` to a separate random value of at least 32 characters. Keep this file private.
 
 ```sh
-docker compose up
+docker compose up --build
 ```
 
-Open [http://127.0.0.1:5173](http://127.0.0.1:5173). The database and file
-storage use named volumes. This Compose configuration is intended for local
-development.
+Open [127.0.0.1:5173](http://127.0.0.1:5173) and use your setup token to create the first administrator. Compose persists the database and uploaded files in named volumes.
 
-## First workflow
+### Create your first issue
 
-1. Sign in as an administrator and create a publication.
-2. Configure its schedule, preview dates and generate issues. Open intake for each issue you intend to sell.
-3. Add an advertising block and assign a tariff.
-4. Create a customer and an order. Select the issues for each advertisement.
-5. Submit and confirm the draft before intake closes. Mark materials ready. Record a simulated payment if needed.
-6. Update placement and issue statuses as work progresses. Confirm publication
-   only after the issue has actually appeared.
+1. In **Publications**, create a title and set its page format.
+2. In **Issues**, add an issue and open it for bookings.
+3. In **Blocks and tariffs**, define a block and a rate valid for the issue.
+4. Add a customer, create an order and select the issue. Confirm the order and mark the materials ready.
+5. Open **Layout and PDF**, place the ad and save a version. Follow the [proofing and approval steps](docs/en/USER_GUIDE.md#layout-and-pdf) to export the issue.
 
-Open an issue and select **Open layout and PDF**. Place its advertisements, add
-editorial text or shapes, and save a version. Advance the issue to proofing,
-complete placement proofing in the orders, and approve the issue in its card.
-Return to the layout to create and download the PDF. Editing an approved or exported
-layout returns it to proofing.
+## Before you deploy
 
-Chromium is detected on standard Windows, macOS and Linux paths. Set
-PRESSDESK_CHROMIUM_PATH to an absolute executable path when needed. The
-renderer runs with the browser sandbox enabled. PDF attachments cannot be
-embedded in a page; choose a JPG, PNG or WebP attachment or use the ad text.
+- **Payments are simulated.** The ledger tracks allocations, refunds and reversals. PressDesk does not charge customers.
+- **PDF output is RGB.** Confirm the printer’s requirements for PDF/X, CMYK and color profiles. Imported scans remain images. Text extraction does not include OCR.
+- **Local setups use HTTP.** Read the [deployment guide](docs/en/SECURITY.md) before allowing network access. Back up PostgreSQL and the [file store](docs/en/FILE_STORAGE.md) together.
 
-The in-app Help section and [user guide](docs/USER_GUIDE.md) explain the
-individual screens and actions.
+## Inside the repository
 
-## Architecture
-
-| Component | Technology |
+| Directory | Contents |
 | --- | --- |
-| Backend | Go modular monolith |
-| Frontend | Vue 3, TypeScript, Vite |
-| Database | PostgreSQL with versioned migrations |
-| API contract | TypeSpec, compiled to OpenAPI 3.1 |
-| File storage | Server-local filesystem |
+| [`backend/`](backend/) | Go service, PostgreSQL migrations, file storage and Chromium PDF rendering |
+| [`frontend/`](frontend/) | Vue 3, TypeScript, Vite and Playwright browser tests |
+| [`api/`](api/) | TypeSpec definitions used to generate OpenAPI and client types |
+| [`docs/en/`](docs/en/) | Product specifications, operating guides and engineering decisions |
 
-```text
-api/       TypeSpec API definitions
-backend/   Go application, migrations and tests
-frontend/  Vue application and browser tests
-docs/      Product, architecture and operational documentation
-```
+**For contributors** · [Development and tests](docs/en/DEVELOPMENT.md) · [Product scope](docs/en/PRODUCT_SPEC.md) · [Project rules](docs/en/RULES.md) · [API contract](docs/en/API_CONTRACT.md) · [Roadmap](docs/en/ROADMAP.md)
 
-## Native development
+**For maintainers** · [Domain model](docs/en/DOMAIN_MODEL.md) · [Editor specification](docs/en/EDITOR_SPEC.md) · [Decision log](docs/en/DECISIONS.md) · [Regression audit](docs/en/AUDIT.md)
 
-Use a dedicated PostgreSQL database with schema creation privileges. Set
-`PRESSDESK_DATABASE_URL`, `PRESSDESK_SETUP_TOKEN` and
-`PRESSDESK_ENV=development` in the backend process environment. The Go
-application does not load `.env` automatically.
+## License
 
-Run the API from `backend/`
-
-```sh
-go run .
-```
-
-Run the frontend from `frontend/`
-
-```sh
-pnpm install --frozen-lockfile
-pnpm dev
-```
-
-If `pnpm` is unavailable, use `npx pnpm@11.25.0` in place of `pnpm`.
-
-Vite proxies `/api` to the local backend. To serve a built UI from Go, set
-`PRESSDESK_WEB_DIR` to the absolute path of `frontend/dist`.
-Set `PRESSDESK_DATA_DIR` to an absolute, persistent directory outside the
-source tree for uploaded files.
-
-## Configuration
-
-| Variable | Purpose |
-| --- | --- |
-| `PRESSDESK_DATABASE_URL` | PostgreSQL connection URL (required) |
-| `PRESSDESK_SETUP_TOKEN` | One-time bootstrap code, at least 32 characters; required for first setup |
-| `PRESSDESK_DATA_DIR` | Absolute persistent directory for uploaded files and PDF exports; defaults to `<OS user config>/PressDesk/data` |
-| `PRESSDESK_HTTP_ADDR` | API listen address; default `127.0.0.1:8080` |
-| `PRESSDESK_ENV` | Set to `development` to allow non-Secure cookies over HTTP; any other value requires HTTPS |
-| `PRESSDESK_WEB_DIR` | Optional absolute path to a built `frontend/dist` served by Go |
-| `PRESSDESK_CHROMIUM_PATH` | Optional absolute path to the Chromium/Chrome executable used for PDF export |
-| `PRESSDESK_MAX_UPLOAD_BYTES` | Lower the default 20 MiB attachment limit (`1`–`20971520`) |
-| `PRESSDESK_LOG_LEVEL` | Structured log level; default `info` |
-
-The Go application does not load `.env` automatically. `.env.example` documents
-the variables used by Docker Compose.
-
-## API and checks
-
-Edit the TypeSpec files in `api/` to change the API. Generate the OpenAPI
-intermediate and TypeScript types from that directory
-
-```sh
-pnpm install --frozen-lockfile
-pnpm build
-```
-
-The OpenAPI intermediate is generated and ignored. The generated
-`frontend/src/contract.d.ts` is checked in.
-
-From `backend/`
-
-```sh
-go test ./...
-go vet ./...
-```
-
-Set `PRESSDESK_TEST_DATABASE_URL` to a disposable PostgreSQL database with
-`CREATEDB` privileges to run integration tests. Set `PRESSDESK_TEST_CHROMIUM` to
-an absolute Chromium executable path to run the real PDF rendering regression
-test.
-
-From `frontend/`
-
-```sh
-pnpm check
-pnpm test
-pnpm build
-```
-
-For Playwright, start a fresh disposable instance, set
-`PRESSDESK_TEST_ORIGIN` and `PRESSDESK_SETUP_TOKEN` for that instance, then
-run `pnpm exec playwright test`. The test creates its initial administrator.
-The default browser channel is Chrome; set `CHROME_CHANNEL` to override it.
-The suite runs against the English UI by default; set
-`PRESSDESK_TEST_LOCALE=ru` to run the Russian variant. Set
-`PRESSDESK_CHROMIUM_PATH` on the server and test runner to include the real
-Chromium PDF branch.
-
-## Documentation and security
-
-- [Product specification](docs/PRODUCT_SPEC.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Domain model](docs/DOMAIN_MODEL.md)
-- [API contract](docs/API_CONTRACT.md)
-- [User guide](docs/USER_GUIDE.md) · [Руководство пользователя](docs/ru/USER_GUIDE.md)
-- [Editor specification](docs/EDITOR_SPEC.md)
-- [Roadmap](docs/ROADMAP.md)
-- [Architecture decisions](docs/DECISIONS.md)
-- [Regression audit](docs/AUDIT.md)
-- [Security and deployment](docs/SECURITY.md)
-- [File storage and backups](docs/FILE_STORAGE.md)
-
-For network deployments, use HTTPS, restrict access to PostgreSQL and the
-storage directory, and remove the bootstrap token after setup. Back up
-PostgreSQL and the file directory together. See the security guide before
-deploying beyond local development.
+PressDesk is available under the [MIT License](LICENSE).

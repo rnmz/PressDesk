@@ -143,9 +143,12 @@ model AdAttachment {
 }
 @route("/orders")
 interface Orders {
-  @get list(...Query, @query customerId?: string, @query status?: OrderStage):
-    | Page<OrderCard>
-    | Failure;
+  @get list(
+    ...Query,
+    @query customerId?: string,
+    @query status?: OrderStage,
+    @query issueId?: string,
+  ): Page<OrderCard> | Failure;
   @get @route("{id}") detail(@path id: string): OrderDetail | Failure;
   @post create(...Write, @body data: OrderInput): SavedOrder | Failure;
   @put @route("{id}") update(

@@ -28,32 +28,12 @@ func checkTarget(ctx context.Context, tx *sql.Tx, p Payment, target, id string, 
 		}
 		capText = strconv.FormatInt(total, 10)
 		usedText = p.Allocated
-	case "ad":
-		err = tx.QueryRowContext(ctx, `SELECT coalesce(sum(i.amount),0)::text FROM pressdesk.ads a
-		 LEFT JOIN pressdesk.ad_issues i ON i.ad_id=a.id AND i.currency=$3 AND i.status NOT IN('cancelled','moved')
-		 WHERE a.id=$1 AND a.order_id=$2 GROUP BY a.id`, id, p.OrderID, p.Currency).Scan(&capText)
-		if err == nil {
-			err = tx.QueryRowContext(ctx, activeAlloc+` SELECT coalesce(sum(x.remaining),0)::text FROM active x LEFT JOIN pressdesk.ad_issues i ON x.target='appearance' AND i.id=x.target_id WHERE (x.target='ad' AND x.target_id=$3) OR (x.target='appearance' AND i.ad_id=$3)`, p.OrderID, p.Currency, id).Scan(&usedText)
-		}
-	case "appearance":
-		var ad, currency, status string
-		err = tx.QueryRowContext(ctx, `SELECT i.amount::text,a.id,i.currency,i.status FROM pressdesk.ad_issues i JOIN pressdesk.ads a ON a.id=i.ad_id WHERE i.id=$1 AND a.order_id=$2`, id, p.OrderID).Scan(&capText, &ad, &currency, &status)
-		if err == nil && (currency != p.Currency || status == "cancelled" || status == "moved") {
+	case "ad", "appearance":
+		err = tx.QueryRowContext(ctx, eligibleTargets+` SELECT capacity::text FROM eligible WHERE kind=$3 AND id=$4`, p.OrderID, p.Currency, target, id).Scan(&capText)
+		if errors.Is(err, sql.ErrNoRows) {
 			return TargetExceeded
 		}
-		if err == nil {
-			err = tx.QueryRowContext(ctx, activeAlloc+` SELECT coalesce(sum(x.remaining),0)::text FROM active x WHERE x.target='appearance' AND x.target_id=$3`, p.OrderID, p.Currency, id).Scan(&usedText)
-			if err == nil {
-				var adCap, adUsed string
-				err = tx.QueryRowContext(ctx, `SELECT coalesce(sum(amount),0)::text FROM pressdesk.ad_issues WHERE ad_id=$1 AND currency=$2 AND status NOT IN('cancelled','moved')`, ad, p.Currency).Scan(&adCap)
-				if err == nil {
-					err = tx.QueryRowContext(ctx, activeAlloc+` SELECT coalesce(sum(x.remaining),0)::text FROM active x LEFT JOIN pressdesk.ad_issues i ON x.target='appearance' AND i.id=x.target_id WHERE (x.target='ad' AND x.target_id=$3) OR (x.target='appearance' AND i.ad_id=$3)`, p.OrderID, p.Currency, ad).Scan(&adUsed)
-				}
-				if err == nil && !fits(adCap, adUsed, n) {
-					return TargetExceeded
-				}
-			}
-		}
+		usedText = "0"
 	default:
 		return admin.Invalid
 	}
@@ -104,9 +84,10 @@ func (s Service) Candidate(ctx context.Context, q admin.Request, id string) (Can
 }
 
 type Target struct {
-	Kind  string `json:"kind"`
-	ID    string `json:"id"`
-	Label string `json:"label"`
+	Capacity *string `json:"capacity"`
+	Kind     string  `json:"kind"`
+	ID       string  `json:"id"`
+	Label    string  `json:"label"`
 }
 
 func (s Service) Candidates(ctx context.Context, q admin.Request, search, cursor string) ([]Candidate, string, error) {
@@ -154,10 +135,10 @@ func (s Service) Targets(ctx context.Context, q admin.Request, order, currency, 
 			return nil, "", admin.Invalid
 		}
 	}
-	rows, err := s.DB.QueryContext(ctx, `WITH targets AS (SELECT 'order' AS kind,o.id,o.number AS label FROM pressdesk.orders o WHERE o.id=$1 AND o.status NOT IN('draft','cancelled')
- UNION ALL SELECT DISTINCT 'ad',a.id,a.headline FROM pressdesk.ads a JOIN pressdesk.ad_issues i ON i.ad_id=a.id WHERE a.order_id=$1 AND i.currency=$2 AND i.status NOT IN('cancelled','moved')
- UNION ALL SELECT 'appearance',i.id,a.headline||' · '||iss.issue_date::text FROM pressdesk.ad_issues i JOIN pressdesk.ads a ON a.id=i.ad_id JOIN pressdesk.issues iss ON iss.id=i.issue_id WHERE a.order_id=$1 AND i.currency=$2 AND i.status NOT IN('cancelled','moved'))
- SELECT kind,id,label FROM targets WHERE ($3='' OR (kind,id)>($3,nullif($4,'')::uuid)) AND strpos(lower(label),lower($5))>0 ORDER BY kind,id LIMIT 31`, order, currency, kind, id, search)
+	rows, err := s.DB.QueryContext(ctx, eligibleTargets+`, targets AS (
+ SELECT 'order' AS kind,o.id,o.number AS label,NULL::text AS capacity FROM pressdesk.orders o WHERE o.id=$1 AND o.status NOT IN('draft','cancelled')
+ UNION ALL SELECT kind,id,label,capacity::text FROM eligible WHERE capacity>0)
+ SELECT kind,id,label,capacity FROM targets WHERE ($3='' OR (kind,id)>($3,nullif($4,'')::uuid)) AND strpos(lower(label),lower($5))>0 ORDER BY kind,id LIMIT 31`, order, currency, kind, id, search)
 	if err != nil {
 		return nil, "", err
 	}
@@ -165,7 +146,7 @@ func (s Service) Targets(ctx context.Context, q admin.Request, order, currency, 
 	out := []Target{}
 	for rows.Next() {
 		var t Target
-		if err = rows.Scan(&t.Kind, &t.ID, &t.Label); err != nil {
+		if err = rows.Scan(&t.Kind, &t.ID, &t.Label, &t.Capacity); err != nil {
 			return nil, "", err
 		}
 		out = append(out, t)
@@ -299,3 +280,23 @@ func (s Service) Balances(ctx context.Context, q admin.Request, id string, custo
 	}
 	return result, rows.Err()
 }
+
+// Use the same remaining balances for the picker and the write transaction.
+const eligibleTargets = activeAlloc + `,
+used AS (SELECT target,target_id,sum(remaining) AS amount FROM active
+ WHERE remaining>0 GROUP BY target,target_id),
+placements AS (
+ SELECT a.id AS ad,a.headline,i.id,i.amount,iss.issue_date,iss.prefix,iss.number,
+ coalesce(u.amount,0) AS assigned,coalesce(v.amount,0) AS grouped
+ FROM pressdesk.ads a JOIN pressdesk.orders o ON o.id=a.order_id
+ JOIN pressdesk.ad_issues i ON i.ad_id=a.id JOIN pressdesk.issues iss ON iss.id=i.issue_id
+ LEFT JOIN used u ON u.target='appearance' AND u.target_id=i.id
+ LEFT JOIN used v ON v.target='ad' AND v.target_id=a.id
+ WHERE a.order_id=$1 AND i.currency=$2 AND a.kind='paid' AND i.amount>0
+ AND o.status NOT IN ('cancelled','draft') AND i.status NOT IN ('cancelled','moved')
+), eligible AS (
+ SELECT 'appearance' AS kind,id,headline||' · '||prefix||number||' · '||issue_date::text AS label,amount-assigned AS capacity
+ FROM placements WHERE grouped=0
+ UNION ALL SELECT 'ad',ad,headline||' × '||count(*),sum(amount)-max(grouped)
+ FROM placements GROUP BY ad,headline HAVING count(*)>1 AND sum(assigned)=0
+)`

@@ -157,3 +157,40 @@ export const planning = {
   change: (id: string, input: Schema["Transition"]) =>
     call<Issue>("issues/" + id + "/status", input),
 };
+
+export type MonthlyIssue = Schema["MonthlyIssue"];
+export type Sale = Schema["MonthlySale"];
+export const reportMonth = (publicationId: string, month: string) =>
+  call<Schema["MonthlyReport"]>(
+    "reports/month?" + new URLSearchParams({ publicationId, month }),
+  );
+export function timing(
+  i: Pick<MonthlyIssue, "released" | "today" | "date" | "status">,
+) {
+  if (i.status === "cancelled") return "cancelled";
+  if (i.released) return i.released > i.date ? "late" : "onTime";
+  if (i.status === "archived" || i.status === "published") return "unknown";
+  return i.today > i.date ? "overdue" : "pending";
+}
+export function summarize(rows: Sale[]) {
+  const sums = new Map<
+    string,
+    { currency: string; scale: number; amount: bigint }
+  >();
+  let paid = 0,
+    free = 0;
+  for (const r of rows) {
+    paid += r.paid;
+    free += r.free;
+    if (!r.paid) continue;
+    const key = r.currency + ":" + r.scale;
+    const sum = sums.get(key) ?? {
+      currency: r.currency,
+      scale: r.scale,
+      amount: 0n,
+    };
+    sum.amount += BigInt(r.amount);
+    sums.set(key, sum);
+  }
+  return { paid, free, sums: [...sums.values()] };
+}

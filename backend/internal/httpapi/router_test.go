@@ -52,7 +52,7 @@ func TestBodyLimits(t *testing.T) {
 		{"POST", "/api/v1/orders", "/api/v1/orders", "application/json", 0, largeBodyLimit},
 		{"PUT", "/api/v1/orders/abc", "/api/v1/orders/{id}", "application/json", 0, largeBodyLimit},
 		{"POST", "/api/v1/orders/abc/status", "/api/v1/orders/{id}/status", "application/json", 0, jsonBodyLimit},
-		{"PUT", "/api/v1/issues/abc/layout", "/api/v1/issues/{id}/layout", "application/json", 0, largeBodyLimit},
+		{"PUT", "/api/v1/issues/abc/layout", "/api/v1/issues/{id}/layout", "application/json", 0, 32 << 20},
 		{"POST", "/api/v1/orders/a/ads/b/attachments", "/api/v1/orders/{id}/ads/{adId}/attachments", "application/octet-stream", 4096, 4096},
 		{"POST", "/api/v1/orders/a/ads/b/attachments", "/api/v1/orders/{id}/ads/{adId}/attachments", "application/octet-stream", 0, 20 << 20},
 	} {

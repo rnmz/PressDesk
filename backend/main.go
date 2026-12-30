@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log/slog"
+	"mime"
 	"net/http"
 	"os"
 	"os/signal"
@@ -69,6 +70,7 @@ func run() bool {
 	if dir := os.Getenv("PRESSDESK_WEB_DIR"); dir != "" {
 		mux := http.NewServeMux()
 		mux.Handle("/api/", handler)
+		_ = mime.AddExtensionType(".mjs", "text/javascript")
 		mux.Handle("/", http.FileServer(http.Dir(dir)))
 		handler = mux
 	}

@@ -42,7 +42,7 @@ func TestOrderAndAppearanceTransitions(t *testing.T) {
 	orders := map[string][]string{
 		"draft":                 {"awaiting_confirmation", "cancelled"},
 		"awaiting_confirmation": {"confirmed", "cancelled"},
-		"confirmed":             {"in_progress", "cancelled"},
+		"confirmed":             {"in_progress", "completed", "cancelled"},
 		"in_progress":           {"completed", "cancelled"},
 		"completed":             {}, "cancelled": {}, "unknown": {},
 	}

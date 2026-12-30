@@ -125,6 +125,8 @@ The following items are intentionally deferred. They are not required for v1 acc
 
 ### Verification and operations
 
+- [x] Handle unavailable default PostgreSQL ports in the Windows launcher.
+
 - [ ] Verify Docker Compose startup and hosted GitHub Actions execution in the target environment.
 - [ ] Complete cross-browser, accessibility, restore and print acceptance checks listed in `AUDIT.md`.
 - [ ] Backup and restore scripts with periodic restore tests.
@@ -151,3 +153,17 @@ The following items are intentionally deferred. They are not required for v1 acc
 ### Advanced prepress
 
 - [ ] CMYK conversion, ICC profiles, PDF/X compliance, crop marks and automated bleed/trapping workflows. These require independent prepress validation and are not claimed by the current RGB Chromium renderer.
+
+- [x] Monthly layout browser, release timing, sales by issue, order creator and block, CSV export and mutually exclusive ad/placement allocations.
+
+- [x] Display available allocation limits, require explicit selection during target search and filter monthly CSV and totals together by release timing and issue.
+
+- [x] Issue-specific order list, placement progress, direct completion after publication, live layout checks, frame navigation and free-space placement.
+
+- [x] Trim and bleed boxes, opt-in edge image cover, source PPI warnings, safe-area guides, zoom, typography controls and one-page draft PDF proofs.
+
+- [x] Publication design revisions, custom embedded fonts, master pages, logo, grid, reusable styles, running text, PDF backgrounds and finished artwork pages.
+
+- [x] Editable PDF page import, raster layers, ad linking and local copy edits.
+
+- [x] Organize documentation by language and publish a screenshot-based project overview.

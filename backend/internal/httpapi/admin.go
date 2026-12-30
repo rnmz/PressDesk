@@ -37,10 +37,12 @@ const (
 func bodyLimit(method, path, pattern, mediaType string, uploadLimit int64) int64 {
 	attachmentUpload := strings.Contains(pattern, "/attachments") && mediaType == "application/octet-stream"
 	switch {
+	case method == "PUT" && pattern == "/api/v1/publications/{id}/design":
+		return 20 << 20
 	case attachmentUpload:
 		return (media.Store{Limit: uploadLimit}).MaxSize()
 	case method == "PUT" && strings.HasSuffix(path, "/layout"):
-		return largeBodyLimit
+		return 32 << 20
 	case method == "POST" && pattern == "/api/v1/orders":
 		return largeBodyLimit
 	case method == "PUT" && pattern == "/api/v1/orders/{id}":
@@ -83,6 +85,13 @@ func (a API) handle(h handler) http.HandlerFunc {
 		out, e := h(w, r, q)
 		if e != nil {
 			a.respondError(w, r, q, e)
+			return
+		}
+		if pdf, ok := out.(proofPDF); ok {
+			w.Header().Set("Cache-Control", "private, no-store")
+			w.Header().Set("Content-Type", "application/pdf")
+			w.Header().Set("Content-Disposition", "attachment; filename=proof.pdf")
+			_, _ = w.Write(pdf)
 			return
 		}
 		if out == nil {

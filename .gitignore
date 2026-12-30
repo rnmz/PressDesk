@@ -23,6 +23,7 @@ Thumbs.db
 # Test output
 playwright-report/
 test-results/
+test-results-*/
 /api/tsp-output/
 
 # Local agent tooling

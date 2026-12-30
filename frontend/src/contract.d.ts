@@ -260,6 +260,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/issues/{id}/layout/proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Layouts_proof"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/issues/{id}/status": {
         parameters: {
             query?: never;
@@ -532,6 +548,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/publications/{id}/design": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["design"];
+        put: operations["saveDesign"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/publications/{publicationId}/block-types": {
         parameters: {
             query?: never;
@@ -620,6 +652,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ready"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["monthReport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -722,6 +770,8 @@ export interface components {
             issues: string[];
         };
         AllocationTarget: {
+            /** @description Remaining minor units for an ad or placement. Order uses the payment balance. */
+            capacity: string | null;
             /** @enum {string} */
             kind: "order" | "ad" | "appearance";
             id: string;
@@ -773,6 +823,14 @@ export interface components {
             /** @description Creation only. Requires tariffs.manage. */
             initial?: components["schemas"]["Price"];
         } & components["schemas"]["BlockFields"];
+        BlockStyle: {
+            name: string;
+            text: string;
+            /** Format: int32 */
+            size: number;
+            bold: boolean;
+            accent: boolean;
+        };
         Credentials: {
             email: string;
             password: string;
@@ -911,6 +969,10 @@ export interface components {
         };
         LayoutDocument: {
             /** Format: int32 */
+            designVersion?: number;
+            number?: string;
+            date?: string;
+            /** Format: int32 */
             schemaVersion: number;
             /** Format: int32 */
             width: number;
@@ -923,9 +985,12 @@ export interface components {
             pages: components["schemas"]["LayoutPage"][];
         };
         LayoutElement: {
+            accent?: boolean;
             id: string;
+            picture?: string;
+            backdrop?: boolean;
             /** @enum {string} */
-            kind: "text" | "rectangle" | "line" | "ad";
+            kind: "image" | "text" | "rectangle" | "line" | "ad";
             /** Format: int32 */
             x: number;
             /** Format: int32 */
@@ -937,6 +1002,10 @@ export interface components {
             text?: string;
             /** Format: int32 */
             fontSize?: number;
+            bold?: boolean;
+            /** @enum {string} */
+            align?: "left" | "center" | "right" | "justify";
+            cover?: boolean;
             appearanceId?: string;
             attachmentId?: string;
         };
@@ -955,6 +1024,9 @@ export interface components {
             downloadUrl: string;
         };
         LayoutPage: {
+            artwork?: boolean;
+            /** @enum {string} */
+            master?: "first" | "inner" | "last" | "none";
             /** Format: int32 */
             number: number;
             elements: components["schemas"]["LayoutElement"][];
@@ -965,6 +1037,10 @@ export interface components {
             document: components["schemas"]["LayoutDocument"];
         };
         LayoutState: {
+            publicationId: string;
+            /** Format: int32 */
+            latestDesign: number;
+            design?: components["schemas"]["PublicationDesign"];
             /** Format: int32 */
             version: number;
             /** @enum {string} */
@@ -982,6 +1058,37 @@ export interface components {
             version: number;
             permissions: ("users.manage" | "roles.manage" | "publications.read" | "publications.manage" | "issues.manage" | "customers.read" | "customers.manage" | "catalog.read" | "blocks.manage" | "tariffs.manage" | "orders.read" | "orders.manage" | "payments.read" | "payments.manage" | "audit.read")[];
         } & components["schemas"]["Person"];
+        MonthlyIssue: {
+            id: string;
+            date: string;
+            prefix: string;
+            /** Format: int32 */
+            number: number;
+            /** @enum {string} */
+            status: "planned" | "accepting_ads" | "layout_in_progress" | "proofing" | "approved_for_print" | "exported" | "published" | "cancelled" | "archived";
+            /** Format: int32 */
+            pages: number;
+            released: string | null;
+            today: string;
+        };
+        MonthlyReport: {
+            issues: components["schemas"]["MonthlyIssue"][];
+            sales: components["schemas"]["MonthlySale"][];
+        };
+        MonthlySale: {
+            issue: string;
+            actor: string;
+            seller: string;
+            block: string;
+            currency: string;
+            /** Format: int32 */
+            scale: number;
+            /** Format: int32 */
+            paid: number;
+            /** Format: int32 */
+            free: number;
+            amount: string;
+        };
         OK: {
             /** @enum {string} */
             status: "ok";
@@ -1082,6 +1189,12 @@ export interface components {
             status: "draft" | "awaiting_confirmation" | "confirmed" | "in_progress" | "completed" | "cancelled";
             reason: string;
         };
+        PageMaster: {
+            header: string;
+            footer: string;
+            background: string;
+            logo: boolean;
+        };
         Payment: {
             id: string;
             orderId: string;
@@ -1170,6 +1283,21 @@ export interface components {
             /** Format: int32 */
             version: number;
         } & components["schemas"]["Settings"];
+        PublicationDesign: {
+            /** Format: int32 */
+            version: number;
+            font: string;
+            fontName: string;
+            logo: string;
+            ink: string;
+            accent: string;
+            /** Format: int32 */
+            columns: number;
+            /** Format: int32 */
+            gap: number;
+            masters: components["schemas"]["PageMaster"][];
+            blocks: components["schemas"]["BlockStyle"][];
+        };
         PublicationInput: {
             /** Format: int32 */
             version?: number;
@@ -3555,6 +3683,120 @@ export interface operations {
             };
         };
     };
+    Layouts_proof: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-PressDesk": components["parameters"]["Write"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int32 */
+                    version: number;
+                    /** Format: int32 */
+                    page: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description The server could not understand the request due to invalid syntax. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Access is unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Access is forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description The server cannot find the requested resource. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Client error */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description The request conflicts with the current state of the server. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Client error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Service unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
     changeStage: {
         parameters: {
             query?: never;
@@ -3671,6 +3913,7 @@ export interface operations {
                 q?: components["parameters"]["Query.q"];
                 customerId?: string;
                 status?: "draft" | "awaiting_confirmation" | "confirmed" | "in_progress" | "completed" | "cancelled";
+                issueId?: string;
             };
             header?: never;
             path?: never;
@@ -5910,6 +6153,220 @@ export interface operations {
             };
         };
     };
+    design: {
+        parameters: {
+            query?: {
+                version?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationDesign"];
+                };
+            };
+            /** @description The server could not understand the request due to invalid syntax. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Access is unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Access is forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description The server cannot find the requested resource. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Client error */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description The request conflicts with the current state of the server. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Client error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Service unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    saveDesign: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-PressDesk": components["parameters"]["Write"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicationDesign"];
+            };
+        };
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationDesign"];
+                };
+            };
+            /** @description The server could not understand the request due to invalid syntax. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Access is unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Access is forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description The server cannot find the requested resource. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Client error */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description The request conflicts with the current state of the server. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Client error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Service unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
     Blocks_list: {
         parameters: {
             query?: {
@@ -6904,6 +7361,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OK"];
+                };
+            };
+            /** @description The server could not understand the request due to invalid syntax. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Access is unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Access is forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description The server cannot find the requested resource. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Client error */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description The request conflicts with the current state of the server. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Client error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Service unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    monthReport: {
+        parameters: {
+            query: {
+                publicationId: string;
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyReport"];
                 };
             };
             /** @description The server could not understand the request due to invalid syntax. */

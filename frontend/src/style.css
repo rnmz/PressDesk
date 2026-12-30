@@ -11,7 +11,13 @@
   --ink: #103535;
   --accent: #106a59;
   --line: #dce3df;
-  --muted: #617378;
+  --muted: #566d70;
+  --surface: #fff;
+  --soft: #f0f6f3;
+  --selected: #e2f2eb;
+  --danger: #a23821;
+  --card-radius: 12px;
+  --shadow: 0 2px 6px #173a3008;
 }
 body,
 h1,
@@ -24,6 +30,7 @@ svg {
   height: 19px;
   flex-shrink: 0;
 }
+.action-link,
 button,
 input,
 textarea,
@@ -36,6 +43,32 @@ select {
   padding: 10px 13px;
   min-width: 0;
 }
+:where(a) {
+  color: var(--accent);
+  text-underline-offset: 3px;
+  text-decoration-color: #106a5966;
+}
+:where(a:hover) {
+  text-decoration-color: currentColor;
+}
+.action-link {
+  color: var(--accent);
+  text-decoration: none;
+  line-height: 1.4;
+  text-align: center;
+}
+.action-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+@media (max-width: 580px) {
+  .action-links > .action-link {
+    flex: 1 0 auto;
+  }
+}
+.action-link,
 button,
 nav a {
   display: inline-flex;
@@ -44,14 +77,17 @@ nav a {
   gap: 9px;
   cursor: pointer;
   font-weight: 600;
-  transition: background 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
-button:hover {
+.action-link:hover,
+button:where(:enabled):hover {
   background: #edf4f1;
 }
 button:disabled {
   opacity: 0.6;
-  cursor: wait;
+  cursor: not-allowed;
 }
 :focus-visible {
   outline: 3px solid #50b6a3;
@@ -63,7 +99,7 @@ button:disabled {
   border-color: transparent;
   padding-inline: 19px;
 }
-.primary:hover {
+button.primary:enabled:hover {
   background: #0b5047;
 }
 .icon {
@@ -146,13 +182,13 @@ small {
 [role="alert"],
 [role="status"] {
   background: #fcece6;
-  color: #973417;
+  color: var(--danger);
   padding: 12px 16px;
   border-radius: 8px;
   margin: 12px 0;
 }
 [role="status"] {
-  background: #e2f2eb;
+  background: var(--selected);
   color: var(--accent);
 }
 .brand {
@@ -381,7 +417,7 @@ header .avatar {
   color: var(--accent);
 }
 article {
-  margin: 44px auto;
+  margin: 32px auto;
   max-width: 1360px;
   padding: 0 5%;
 }
@@ -404,9 +440,9 @@ footer {
 .sheet {
   background: white;
   border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: var(--card-radius);
   overflow: hidden;
-  box-shadow: 0 3px 7px #1a352f04;
+  box-shadow: var(--shadow);
 }
 button.line {
   width: 100%;
@@ -473,31 +509,32 @@ dialog {
   border-radius: 16px;
   width: min(550px, 94vw);
   max-height: 92dvh;
+  box-shadow: 0 22px 70px #082a2840;
   color: inherit;
 }
 dialog.wide-dialog {
   width: min(840px, 94vw);
 }
-dialog.wide-dialog form > .heading {
+dialog form > .heading {
   position: sticky;
   top: 0;
   z-index: 2;
   background: white;
   padding-block: 8px;
 }
-dialog.wide-dialog form > footer {
+dialog form > footer {
   position: sticky;
   bottom: 0;
   z-index: 2;
   background: white;
-  padding-bottom: 8px;
+  padding-bottom: 14px;
 }
 dialog::backdrop,
 .shade {
   background: #091e2080;
 }
 dialog form {
-  padding: 24px 28px;
+  padding: 14px 26px;
 }
 dialog .icon {
   border: none;
@@ -620,7 +657,7 @@ pre {
     flex: 1 1 220px;
   }
   dialog form {
-    padding: 18px;
+    padding: 12px 18px;
   }
 }
 :root .field-help {
@@ -631,4 +668,159 @@ pre {
   letter-spacing: normal;
   line-height: 1.4;
   text-transform: none;
+}
+
+/* Shared controls and navigation */
+:where(input, textarea, select, button, label, .action-link) {
+  max-width: 100%;
+}
+:where(input, textarea, select):not(:disabled):hover {
+  border-color: #97b4ab;
+}
+:where(input, textarea, select):focus-visible {
+  border-color: var(--accent);
+  outline: 3px solid #106a5926;
+  outline-offset: 0;
+}
+:where(input, textarea, select):disabled {
+  background: #f3f5f4;
+  color: var(--muted);
+}
+:where(input, textarea, select)[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+textarea {
+  resize: vertical;
+  min-height: 84px;
+}
+select:enabled,
+summary,
+input[type="checkbox"]:enabled {
+  cursor: pointer;
+}
+label:has(> input[type="checkbox"]) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+input[type="checkbox"] {
+  margin: 0;
+  flex-shrink: 0;
+}
+input[type="file"] {
+  padding: 5px;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+input[type="file"]::file-selector-button {
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--soft);
+  border: 0;
+  border-radius: 5px;
+  margin-right: 8px;
+  padding: 7px 10px;
+  cursor: pointer;
+}
+input[type="file"]:enabled:hover::file-selector-button {
+  background: var(--selected);
+}
+summary {
+  color: var(--accent);
+  font-weight: 600;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+summary::marker {
+  color: var(--accent);
+}
+:where(.sheet, .layout-tools) h3:first-child {
+  margin-top: 0;
+}
+.sheet button:focus-visible {
+  outline-offset: -3px;
+}
+:where(.heading, .tools, .commands, .action-links) > * {
+  min-width: 0;
+  max-width: 100%;
+}
+h1,
+h2,
+h3,
+button,
+.action-link {
+  overflow-wrap: anywhere;
+}
+dialog form > .heading {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+dialog .heading h2 {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+dialog .heading .icon {
+  flex: none;
+  color: var(--muted);
+  background: var(--soft);
+}
+dialog form > fieldset {
+  padding-block: 4px;
+}
+dialog form > footer {
+  gap: 8px;
+}
+.issue-select .choice:has(input:checked) {
+  background: var(--selected);
+  border-color: #81af9e;
+}
+.filter-panel {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  padding: 14px 16px;
+}
+.filter-panel label {
+  margin-top: 0;
+  min-width: 0;
+}
+:where(.metrics, .stats, .payment-balances, table, .client-row) {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tools,
+  .heading {
+    gap: 10px;
+  }
+  .tools > form.field {
+    flex-basis: 100%;
+  }
+  .tools > select,
+  .filter-panel > label,
+  .filter-panel > select {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .filter-panel {
+    padding: 12px;
+  }
+  .action-links {
+    width: 100%;
+  }
+  dialog form > footer button {
+    flex: 1 1 auto;
+  }
+  dialog .heading h2 {
+    font-size: 19px;
+  }
+  .shell article {
+    padding-inline: 16px;
+  }
 }

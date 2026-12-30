@@ -60,6 +60,8 @@ model PaymentOrder {
   eligible: boolean;
 }
 model AllocationTarget {
+  /** Remaining minor units for an ad or placement. Order uses the payment balance. */
+  capacity: string | null;
   kind: PaymentTarget;
   id: string;
   label: string;

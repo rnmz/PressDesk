@@ -58,6 +58,7 @@ func checkPayments(t *testing.T, call func(string, string, string, int) string, 
 	if response := post(path, event(5, "allocate", "0.01", "appearance", appearance, ""), 409); !strings.Contains(response, "PAYMENT_TARGET_EXCEEDED") {
 		t.Fatal("target capacity error", response)
 	}
+	post(path, event(91, "allocate", "0.01", "ad", ad, ""), 409)
 	post(path, event(6, "allocate", "10.00", "ad", ad, ""), 409)
 	if response := post(path, event(7, "refund", "10.00", "", "", "Correction"), 409); !strings.Contains(response, "PAYMENT_EXCEEDS_AVAILABLE") {
 		t.Fatal("available balance error", response)
@@ -69,6 +70,28 @@ func checkPayments(t *testing.T, call func(string, string, string, int) string, 
 		t.Fatal("appearance cancellation with funds", response)
 	}
 	post(path, event(8, "release", "4.00", "", allocation.Events[0].ID, "Correction"), 200)
+	targets := call("GET", "payments/orders/"+order+"/targets?currency=RUB", "", 200)
+	var choices struct {
+		Items []struct {
+			ID, Kind string
+			Capacity *string
+		}
+	}
+	if err := json.Unmarshal([]byte(targets), &choices); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, c := range choices.Items {
+		if c.Kind == "ad" {
+			t.Fatal("mixed allocation offered")
+		}
+		if c.ID == appearance && c.Capacity != nil && *c.Capacity == "400" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("missing released capacity", targets)
+	}
 	post(path, event(19, "release", "6.04", "", allocation.Events[0].ID, "Correction"), 409)
 	post(path, event(16, "release", "6.03", "", allocation.Events[0].ID, "Correction"), 200)
 	if response := post(path, event(9, "release", "0.01", "", allocation.Events[0].ID, "Correction"), 409); !strings.Contains(response, "PAYMENT_RELEASE_EXCEEDED") {
@@ -101,6 +124,7 @@ func checkPayments(t *testing.T, call func(string, string, string, int) string, 
 	post(thirdPath, event(24, "reverse", "5.00", "", "", "Mistake"), 409)
 	post(thirdPath, event(25, "release", "1.00", "", allocation.Events[0].ID, "Correction"), 404)
 	post(thirdPath, event(26, "release", "2.00", "", orderAllocation, "Correction"), 200)
+	post(thirdPath, event(92, "allocate", "0.01", "appearance", appearance, ""), 409)
 	post(thirdPath, event(27, "release", "3.00", "", adAllocation, "Correction"), 200)
 	post(thirdPath, event(28, "refund", "5.00", "", "", "Correction"), 200)
 	for _, path := range []string{"orders/" + order + "/payment-balance", "customers/" + customer + "/payment-balances", "payments?orderId=" + order, "payments/orders", "payments/orders/" + order + "/targets?currency=RUB"} {

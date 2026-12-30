@@ -3,7 +3,7 @@ import { t } from "../i18n";
 
 import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { message, type Schema } from "../api";
+import { can, message, type Schema } from "../api";
 import {
   dateLabel,
   planning,
@@ -156,9 +156,34 @@ async function save() {
       <p>{{ t("issues.page_count") }} · {{ issue.pages }}</p>
       <button
         type="button"
-        @click="router.push({ path: '/layout', query: { issue: issue.id } })"
+        @click="
+          router.push({
+            path: '/layout',
+            query: {
+              issue: issue.id,
+              pub: issue.publicationId,
+              month: issue.date.slice(0, 7),
+            },
+          })
+        "
       >
         {{ t("issues.open_layout_and_pdf") }}
+      </button>
+      <button
+        type="button"
+        v-if="can('orders.read') || can('orders.manage')"
+        @click="
+          router.push({
+            path: '/orders',
+            query: {
+              issueId: issue.id,
+              label:
+                issue.prefix + issue.number + ' · ' + dateLabel(issue.date),
+            },
+          })
+        "
+      >
+        {{ t("orders.issueScope") }}
       </button>
       <section
         v-if="detail.printReadiness.pendingPlacements"

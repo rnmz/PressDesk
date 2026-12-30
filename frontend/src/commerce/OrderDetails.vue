@@ -7,7 +7,7 @@ import { uploadAttachment } from "./attachments";
 import { t, languageTag } from "../i18n";
 import DetailDialog from "../DetailDialog.vue";
 import Modal from "../Modal.vue";
-import { dateLabel } from "../issues/service";
+import { dateLabel, stages } from "../issues/service";
 import {
   formatAmount,
   payments as paymentService,
@@ -59,6 +59,14 @@ const canReadPayments = computed(
 );
 const hasReceived = computed(() =>
   balances.value.some((b) => /[1-9]/.test(b.received)),
+);
+const active = computed(() =>
+  props.detail.order.ads
+    .flatMap((a) => a.issues)
+    .filter((i) => !["moved", "cancelled"].includes(i.status)),
+);
+const published = computed(
+  () => active.value.filter((i) => i.status === "published").length,
 );
 const hasPublished = computed(() =>
   props.detail.order.ads.some((ad) =>
@@ -254,6 +262,11 @@ function availableNext(issue: Issue) {
             .join(" + ") || t("orders.no_active_placements")
         }}</strong>
       </div>
+      <div>
+        <span>{{ t("orders.publishedCount") }}</span><strong
+          >{{ published }} / {{ active.length }}</strong
+        >
+      </div>
     </section>
     <div v-if="detail.order.notes" class="order-notes">
       <strong>{{ t("orders.order_notes") }}</strong>
@@ -437,6 +450,28 @@ function availableNext(issue: Issue) {
                 <span class="status-pill">{{
                   appearanceStatus(issue.status)
                 }}</span>
+                <small
+                  >{{ t("reports.issue") }} ·
+                  {{ stages[issue.issueStatus] }}</small
+                >
+                <RouterLink
+                  class="action-link"
+                  v-if="
+                    can('issues.manage') ||
+                    can('publications.read') ||
+                    can('publications.manage')
+                  "
+                  :to="{
+                    path: '/layout',
+                    query: {
+                      issue: issue.id,
+                      pub: ad.publicationId,
+                      month: issue.date.slice(0, 7),
+                      appearance: issue.appearanceId,
+                    },
+                  }"
+                  >{{ t("reports.open") }}</RouterLink
+                >
                 <small v-if="issue.tariffRevision"
                   >{{ t("orders.tariff_no") }}{{ issue.tariffRevision }} ·
                   {{ dateLabel(issue.tariffEffective) }}</small

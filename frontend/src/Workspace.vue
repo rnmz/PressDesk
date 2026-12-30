@@ -38,6 +38,10 @@ import IssueLayout from "./layouts/IssueLayout.vue";
 import Customers from "./commerce/Customers.vue";
 import Orders from "./commerce/Orders.vue";
 import Catalog from "./commerce/Catalog.vue";
+import DesignEditor from "./layouts/DesignEditor.vue";
+import { Palette } from "@lucide/vue";
+import Monthly from "./issues/Monthly.vue";
+import { ChartColumn } from "@lucide/vue";
 import Payments from "./payments/Payments.vue";
 import Help from "./help/Help.vue";
 import { Wallet } from "@lucide/vue";
@@ -71,6 +75,10 @@ const special = computed(() => {
     return t("common.orders");
   if (route.params.section === "payments" && paymentsAccess.value)
     return t("common.payments");
+  if (route.params.section === "design" && planning.value)
+    return t("design.title");
+  if (route.params.section === "reports" && planning.value)
+    return t("reports.title");
   if (route.params.section === "layout" && planning.value)
     return t("common.layout_and_pdf");
   if (showPlanner.value) return t("common.issues");
@@ -245,8 +253,10 @@ async function saved() {
     error.value = message(e);
   }
 }
+const designEditor = ref<InstanceType<typeof DesignEditor>>();
 const layoutEditor = ref<InstanceType<typeof IssueLayout>>();
 async function logout() {
+  if (designEditor.value && !designEditor.value.canLeave()) return;
   if (layoutEditor.value && !layoutEditor.value.canLeave()) return;
   try {
     await api.logout();
@@ -291,6 +301,12 @@ async function logout() {
           >
           <RouterLink to="/layout" @click="menu = false"
             ><PanelsTopLeft />{{ t("common.layout_and_pdf") }}</RouterLink
+          >
+          <RouterLink to="/design" @click="menu = false"
+            ><Palette />{{ t("design.title") }}</RouterLink
+          >
+          <RouterLink to="/reports" @click="menu = false"
+            ><ChartColumn />{{ t("reports.title") }}</RouterLink
           >
         </div>
         <div v-if="catalog || allowed.length" class="nav-group">
@@ -368,7 +384,18 @@ async function logout() {
         v-else-if="special === t('common.customers')"
       /><Payments v-else-if="special === t('common.payments')" /><Catalog
         v-else-if="special === t('common.blocks_and_tariffs')"
-      /><Planner v-else-if="showPlanner" /><IssueLayout
+      /><DesignEditor
+        ref="designEditor"
+        v-else-if="planning && route.params.section === 'design'"
+      /><Planner v-else-if="showPlanner" /><Monthly
+        v-else-if="
+          planning &&
+          (route.params.section === 'reports' ||
+            (route.params.section === 'layout' && !route.query.issue))
+        "
+        :key="String(route.params.section)"
+        :reports="route.params.section === 'reports'"
+      /><IssueLayout
         ref="layoutEditor"
         v-else-if="route.params.section === 'layout' && planning"
         :key="String(route.query.issue || '')"

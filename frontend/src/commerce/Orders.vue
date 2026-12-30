@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { ref, watch, computed } from "vue";
 import {
   Plus,
   RefreshCw,
@@ -15,6 +16,25 @@ import { orderStatus } from "./workflow";
 import OrderEditor from "./OrderEditor.vue";
 import OrderDetails from "./OrderDetails.vue";
 type Order = Schema["OrderCard"];
+const route = useRoute(),
+  router = useRouter();
+const issueId = computed(() =>
+  typeof route.query.issueId === "string" ? route.query.issueId : "",
+);
+const status = ref("");
+const statuses: Order["status"][] = [
+  "draft",
+  "awaiting_confirmation",
+  "confirmed",
+  "in_progress",
+  "completed",
+  "cancelled",
+];
+const filtered = computed(() => !!(issueId.value || status.value || q.value));
+function reset() {
+  search.value = q.value = status.value = "";
+  if (issueId.value) void router.replace("/orders");
+}
 const search = ref(""),
   q = ref(""),
   dialog = ref(false),
@@ -30,10 +50,16 @@ const {
   error: listError,
 } = useList((cursor) =>
   call<{ items: Order[]; nextCursor: string }>(
-    "orders?" + new URLSearchParams({ q: q.value, cursor }),
+    "orders?" +
+      new URLSearchParams({
+        q: q.value,
+        cursor,
+        status: status.value,
+        issueId: issueId.value,
+      }),
   ),
 );
-watch(q, () => void load(), { immediate: true });
+watch([q, status, issueId], () => void load(), { immediate: true });
 function find() {
   const value = search.value.trim();
   if (q.value === value) void load();
@@ -90,6 +116,20 @@ function saved() {
         <Plus />{{ t("orders.new_order") }}
       </button>
     </div>
+    <p v-if="issueId" class="field-help">
+      {{ t("orders.issueScope") }} {{ route.query.label }} ·
+      {{ t("orders.wholeTotals") }}
+    </p>
+    <div v-if="issueId" class="action-links">
+      <RouterLink
+        class="action-link"
+        :to="{ path: '/issues', query: { issue: issueId } }"
+        >{{ t("layout.back_to_issues") }}</RouterLink
+      >
+      <RouterLink class="action-link" to="/orders">{{
+        t("orders.allOrders")
+      }}</RouterLink>
+    </div>
     <div class="tools">
       <form class="field" @submit.prevent="find">
         <input
@@ -101,6 +141,12 @@ function saved() {
         />
         <button><Search />{{ t("common.find") }}</button>
       </form>
+      <select v-model="status" :aria-label="t('orders.commercial_status')">
+        <option value="">{{ t("orders.allStatuses") }}</option>
+        <option v-for="s in statuses" :key="s" :value="s">
+          {{ orderStatus(s) }}
+        </option>
+      </select>
       <button class="icon" :aria-label="t('common.refresh')" @click="load()">
         <RefreshCw />
       </button>
@@ -109,21 +155,17 @@ function saved() {
     <p v-if="busy || opening" role="status">{{ t("common.loading") }}</p>
     <div v-if="!rows.length && !busy && !listError" class="empty sheet">
       <ShoppingBag />
-      <h2>{{ q ? t("common.no_matches") : t("orders.no_orders_yet") }}</h2>
+      <h2>
+        {{ filtered ? t("common.no_matches") : t("orders.no_orders_yet") }}
+      </h2>
       <p>
         {{
-          q
+          filtered
             ? t("orders.change_the_query_or_reset_the")
             : t("orders.create_an_order_and_add_paid")
         }}
       </p>
-      <button
-        v-if="q"
-        @click="
-          search = '';
-          find();
-        "
-      >
+      <button v-if="filtered" @click="reset">
         {{ t("common.clear_filters") }}
       </button>
     </div>
