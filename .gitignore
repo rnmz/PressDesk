@@ -27,5 +27,7 @@ test-results-*/
 /api/tsp-output/
 
 # Local agent tooling
-.agents/
+/.agents/*
+!/.agents/AGENTS.md
+!/.agents/RULES.md
 .codex/

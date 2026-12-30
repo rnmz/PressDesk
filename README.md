@@ -4,7 +4,7 @@
 
 PressDesk is a self-hosted web app for teams that sell advertising and produce print issues. Sales staff book ads against specific issues. Designers see which placements still need space. Editors check proofs, approve the issue and record when it was published.
 
-[Quick start](#quick-start) · [User guide](docs/en/USER_GUIDE.md) · [Development](docs/en/DEVELOPMENT.md) · [Architecture](docs/en/ARCHITECTURE.md) · [MIT license](LICENSE)
+[Quick start](#quick-start) · [User guide](docs/en/USER_GUIDE.md) · [Development](docs/en/DEVELOPMENT.md) · [Architecture](docs/en/ARCHITECTURE.md) · [The Unlicense](LICENSE)
 
 ![PressDesk monthly production report with issue dates, deadlines and advertising sales](docs/en/images/reports.png)
 
@@ -24,18 +24,6 @@ A bookstore buys a quarter-page ad in three consecutive issues. Enter the order 
 ![PressDesk layout editor with a selected frame, page controls and dimensions in millimetres](docs/en/images/layout.png)
 
 ## Quick start
-
-Choose one local setup. The Windows launcher and Docker Compose store their data separately.
-
-### Windows
-
-Install Go 1.27.4, Node.js 26.13 with npm, PostgreSQL 18 and Windows PowerShell 5.1. For PDF output, install Chrome, Edge or Chromium. Run this command from the repository root.
-
-```powershell
-.\Start-PressDesk.cmd
-```
-
-Open [127.0.0.1:8080](http://127.0.0.1:8080). Use the setup code printed in the terminal to create the first administrator. Keep the terminal open while you work. Press **Ctrl+C** to stop the server. Local data lives in `%LOCALAPPDATA%\PressDesk`.
 
 ### Docker Compose
 
@@ -59,7 +47,7 @@ Open [127.0.0.1:5173](http://127.0.0.1:5173) and use your setup token to create 
 
 - **Payments are simulated.** The ledger tracks allocations, refunds and reversals. PressDesk does not charge customers.
 - **PDF output is RGB.** Confirm the printer’s requirements for PDF/X, CMYK and color profiles. Imported scans remain images. Text extraction does not include OCR.
-- **Local setups use HTTP.** Read the [deployment guide](docs/en/SECURITY.md) before allowing network access. Back up PostgreSQL and the [file store](docs/en/FILE_STORAGE.md) together.
+- **The local setup uses HTTP.** Read the [deployment guide](docs/en/SECURITY.md) before allowing network access. Back up PostgreSQL and the [file store](docs/en/FILE_STORAGE.md) together.
 
 ## Inside the repository
 
@@ -70,10 +58,6 @@ Open [127.0.0.1:5173](http://127.0.0.1:5173) and use your setup token to create 
 | [`api/`](api/) | TypeSpec definitions used to generate OpenAPI and client types |
 | [`docs/en/`](docs/en/) | Product specifications, operating guides and engineering decisions |
 
-**For contributors** · [Development and tests](docs/en/DEVELOPMENT.md) · [Product scope](docs/en/PRODUCT_SPEC.md) · [Project rules](docs/en/RULES.md) · [API contract](docs/en/API_CONTRACT.md) · [Roadmap](docs/en/ROADMAP.md)
-
-**For maintainers** · [Domain model](docs/en/DOMAIN_MODEL.md) · [Editor specification](docs/en/EDITOR_SPEC.md) · [Decision log](docs/en/DECISIONS.md) · [Regression audit](docs/en/AUDIT.md)
-
 ## License
 
-PressDesk is available under the [MIT License](LICENSE).
+PressDesk is dedicated to the public domain under [The Unlicense](LICENSE).

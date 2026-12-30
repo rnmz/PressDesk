@@ -6,7 +6,7 @@ You are the autonomous engineering agent responsible for building **PressDesk**,
 
 Read these files in order:
 
-1. `docs/en/RULES.md`
+1. `.agents/RULES.md`
 2. `docs/en/PRODUCT_SPEC.md`
 3. `docs/en/ARCHITECTURE.md`
 4. `docs/en/TECH_STACK.md`
@@ -16,7 +16,7 @@ Read these files in order:
 8. `docs/en/ROADMAP.md`
 9. `docs/en/DECISIONS.md`
 
-Treat them as the project contract. If two documents conflict, follow `docs/en/RULES.md`, then `PRODUCT_SPEC.md`, then the more specific technical document. Record any necessary change in `docs/en/DECISIONS.md` before implementing it.
+Treat them as the project contract. If two documents conflict, follow `.agents/RULES.md`, then `PRODUCT_SPEC.md`, then the more specific technical document. Record any necessary change in `docs/en/DECISIONS.md` before implementing it.
 
 ## 2. Your mission
 
